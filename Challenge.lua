@@ -7,6 +7,9 @@ ns.Run = Run
 local LENGTH, COUNTDOWN, WAIT_FOR_FINALS, KEEP_RESULTS = 120, 10, 5, 90
 local CODE = { foot = "f", mount = "m" }
 local MODE = { f = "foot", m = "mount" }
+-- Raise this when tricks pay differently, so that players in a run all score alike.
+-- Versions that expect another number, or none, ignore the invitation.
+local SCORING = 2
 local WORD = { foot = "on foot", mount = "mounted" }
 
 local function Short(key) return ns.Comm.Label(key) end
@@ -35,7 +38,7 @@ end
 function Run:Announce()
     local r = self.now
     local left = math.floor(r.endsAt - GetTime())
-    if left > 5 then ns.Comm:Queue("C", ("C:%d:%s:%d:%d"):format(r.id, CODE[r.mode], left, ns.BailCode(r.bailAt))) end
+    if left > 5 then ns.Comm:Queue("C", ("C:%d:%s:%d:%d:%d"):format(r.id, CODE[r.mode], left, ns.BailCode(r.bailAt), SCORING)) end
 end
 
 -- Someone new is listening, so the starter repeats the invitation.
@@ -71,8 +74,8 @@ function Run:Leave()
 end
 
 function Run:ReceiveOffer(sender, rest)
-    local id, code, left, bail = rest:match("^(%d%d%d%d%d%d):([fm]):(%d%d?%d?):([0-5])$")
-    if not id then return end
+    local id, code, left, bail, scoring = rest:match("^(%d%d%d%d%d%d):([fm]):(%d%d?%d?):([0-5]):(%d+)$")
+    if not id or tonumber(scoring) ~= SCORING then return end
     id, left = tonumber(id), math.min(tonumber(left), LENGTH + COUNTDOWN)
     if self.now and self.now.id == id or self.offer and self.offer.id == id then return end
     if self:Active() then

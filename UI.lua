@@ -143,13 +143,21 @@ function UI:Splash(now)
     self.splashAt = now
 end
 
+local LANDING_COLOR = { clean = "|cff5ce6bf", sketchy = "|cffff7a61" }
+local LANDING_WORD = { clean = "Clean ", sketchy = "Sketchy " }
+
 function UI:ShowCombo(combo)
     if self.moving then return end
     local h, names = self.hud, {}
     h.splash:Hide()
     self.splashAt = nil
+    local latest = #combo.tricks -- the last landing, which a Moonflip may follow
+    while latest > 1 and not combo.tricks[latest].landing do latest = latest - 1 end
     for i = math.max(1, #combo.tricks - 4), #combo.tricks do
-        names[#names + 1] = combo.tricks[i].name
+        local t = combo.tricks[i]
+        local color = LANDING_COLOR[t.landing]
+        local name = (i == latest and LANDING_WORD[t.landing] or "") .. t.name
+        names[#names + 1] = color and color .. name .. "|r" or name
     end
     h.big:SetText(Commas(combo.base) .. "  |cffff7a61x" .. combo.mult .. "|r")
     h.list:SetText((#combo.tricks > 5 and "... > " or "") .. table.concat(names, " > "))

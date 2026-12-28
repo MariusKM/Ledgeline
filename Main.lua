@@ -258,8 +258,8 @@ local function EndAir(now)
     local water = IsSwimming()
     if ns.debug then
         local t = a.jumped and seconds + engine.airOffset or seconds
-        Say(("%s, %.2f s, drop %.1f yd, turned %.0f deg"):format(a.jumped and "jump" or "walked off",
-            seconds, ns.DropAfter(t, a.jumped), spin)
+        Say(("%s, %.2f s, drop %.1f yd, turned %.0f deg (%s)"):format(a.jumped and "jump" or "walked off",
+            seconds, ns.DropAfter(t, a.jumped), spin, ns.Landing(spin))
             .. (", about %d%% fall damage"):format(ns.FallShare(ns.DropAfter(t, a.jumped))))
     end
     if calibrating then
@@ -276,6 +276,13 @@ local function EndAir(now)
     if not water then
         Landed(now, ns.DropAfter(a.jumped and seconds + engine.airOffset or seconds, a.jumped))
     end
+end
+
+local function AddTurn(f)
+    if not (f and pf) then return end
+    local d = f - pf
+    if d > math.pi then d = d - 2 * math.pi elseif d < -math.pi then d = d + 2 * math.pi end
+    air.spin = air.spin + d
 end
 
 local function OnUpdate(_, dt)
@@ -320,13 +327,12 @@ local function OnUpdate(_, dt)
             local grace = (calibrating or engine.airOffset > 0.25) and 0.6 or 0.35
             air = { start = now, jumped = not ns.jumpHooked or now - lastJump < grace, spin = 0, valid = not wasPaused }
         end
-        if f and pf then
-            local d = f - pf
-            if d > math.pi then d = d - 2 * math.pi elseif d < -math.pi then d = d + 2 * math.pi end
-            air.spin = air.spin + d
-        end
+        AddTurn(f)
     else
-        if air then EndAir(now) end
+        if air then
+            AddTurn(f) -- a fast spin turns several degrees in the landing frame alone
+            EndAir(now)
+        end
         if IsSwimming() then dist = 0 end
         if not Plain(IsPlayerMoving()) then dist = 0 end -- boats and lifts carry you
         engine:Ground(dist, dt, now)

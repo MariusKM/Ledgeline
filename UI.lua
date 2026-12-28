@@ -151,7 +151,7 @@ function UI:ShowCombo(combo)
     local h, names = self.hud, {}
     h.splash:Hide()
     self.splashAt = nil
-    local latest = #combo.tricks -- the last landing, which a Moonflip may follow
+    local latest = #combo.tricks -- the last landing, which a Moonflip or Fakie may follow
     while latest > 1 and not combo.tricks[latest].landing do latest = latest - 1 end
     for i = math.max(1, #combo.tricks - 4), #combo.tricks do
         local t = combo.tricks[i]

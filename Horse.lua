@@ -24,7 +24,11 @@ local function Playing(p) return p.status ~= "x" and p.status ~= "g" end
 
 ---------------------------------------------------------------- tricks as short codes
 local KIND = { H = "Hop Up", G = "Grind", R = "Ledge Run", L = "Line Hop", F = "Flat Spin",
-    D = "Drop", W = "Splashdown", M = "Moonflip" }
+    D = "Drop", W = "Splashdown", M = "Moonflip", S = "Spellflip", E = "Weapon Swap", K = "Fakie",
+    T = "Take a Seat" }
+-- Raise this when a trick is added above. Versions that expect another number, or none,
+-- ignore the invitation, because they could not read the chains.
+local TRICKS = 2
 
 local function Token(trick)
     local kind
@@ -53,7 +57,7 @@ local function Decode(text)
     if text == "-" then return {} end
     local chain = {}
     for part in (text .. ","):gmatch("([^,]*),") do
-        local kind, steps, height = part:match("^([HGRLFDWM])(%d)%.?(%d?%d?)$")
+        local kind, steps, height = part:match("^([HGRLFDWMSEKT])(%d)%.?(%d?%d?)$")
         local isDrop = kind == "D" or kind == "W"
         if not kind or isDrop ~= (height ~= "") or #chain >= MAX_CHAIN then return end
         chain[#chain + 1] = { kind = kind, steps = tonumber(steps), height = tonumber(height) }
@@ -130,7 +134,7 @@ end
 function Horse:Invite()
     local l = self.lobby
     local left = math.floor(l.deadline - GetTime())
-    if left > 2 then ns.Comm:Queue("G", ("G:%d:%s:%d:%d:%d"):format(l.id, CODE[l.mode], left, l.word, ns.BailCode(l.bailAt))) end
+    if left > 2 then ns.Comm:Queue("G", ("G:%d:%s:%d:%d:%d:%d"):format(l.id, CODE[l.mode], left, l.word, ns.BailCode(l.bailAt), TRICKS)) end
 end
 
 function Horse:Join()
@@ -351,8 +355,8 @@ function Horse:Receive(letter, sender, rest)
 end
 
 function Horse:ReceiveInvite(sender, rest)
-    local id, code, left, word, bail = rest:match("^(%d%d%d%d%d%d):([fm]):(%d%d?):([1-3]):([0-5])$")
-    if not id then return end
+    local id, code, left, word, bail, tricks = rest:match("^(%d%d%d%d%d%d):([fm]):(%d%d?):([1-3]):([0-5]):(%d+)$")
+    if not id or tonumber(tricks) ~= TRICKS then return end
     id = tonumber(id)
     if self.offer and self.offer.id == id or self.lobby and self.lobby.id == id then return end
     if self:Active() or self:Offered() then return end
@@ -520,8 +524,8 @@ function Horse:OnTrick(trick, combo)
     local got = Token(trick)
     if Matches(want, got) then
         try.done, try.need = try.done + 1, combo.count
-    elseif got.kind == "G" or got.kind == "R" then
-        return -- a short run between tricks is easy to do by accident
+    elseif got.kind == "G" or got.kind == "R" or got.kind == "K" then
+        return -- a short run or a few steps back between tricks are easy to do by accident
     elseif try.done == 0 then
         combo.try = nil -- a wrong start is not a try
     else

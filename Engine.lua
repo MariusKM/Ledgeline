@@ -21,9 +21,10 @@ local C = {
     RAISED_IDLE = 20,       -- seconds without a jump before a raised line expires
     GRIND_MIN = 2, GRIND_CAP = 60, LEDGE_RUN_CAP = 30,
     MAX_MULT = 20, FLAT_LINKS = 2,
-    MOONFLIP = 150,
+    -- Tricks done during a jump or right after landing, on top of the jump itself.
+    EXTRA = { Moonflip = 150, Spellflip = 100, ["Weapon Swap"] = 100, Fakie = 100, ["Take a Seat"] = 100 },
     CLEAN = 30, SKETCHY = 60, -- degrees off a straight landing
-    FLIP_TIME = 0.4,        -- seconds a Moonflip needs before landing
+    FLIP_TIME = 0.4,        -- seconds a trick in the air needs before landing
     HEAT_PER_TRICK = 8,     -- special meter, out of 100, per different trick banked
     HOT_SECONDS = 15,
     REMEMBER = 8,           -- how many banked tricks the repeat penalty looks back on
@@ -152,8 +153,21 @@ function E:AddGrind(name, cap, rate, height)
     end
 end
 
+function E:AddExtras(names)
+    for _, name in ipairs(names or {}) do self:Add(name, C.EXTRA[name]) end
+end
+
+-- For tricks that finish on the ground. On top of something they still have to be earned.
+function E:AfterLanding(name, now)
+    if not self.combo then return end
+    self.now = now
+    self:Add(name, C.EXTRA[name])
+    if not self.raised then self:MarkSafe() end
+end
+
 -- air: seconds airborne. jumped: jump key used. spin: net degrees turned.
-function E:Land(air, jumped, spin, now, water, flip)
+-- extras: names of the tricks done on the way, or nil.
+function E:Land(air, jumped, spin, now, water, extras)
     self.now = now
     local t = jumped and air + self.airOffset or air
     if t < C.MIN_AIR then return end
@@ -170,7 +184,7 @@ function E:Land(air, jumped, spin, now, water, flip)
         self:ResetLine()
         self.raised, self.elev = true, elev
         self:Add(prefix .. "Hop Up", 30 - 40 * drop + spinPts, { spin = steps * 180, landing = landing })
-        if flip then self:Add("Moonflip", C.MOONFLIP) end
+        self:AddExtras(extras)
     elseif wasRaised then
         self:AddGrind("Grind", C.GRIND_CAP, 6, self.elev)
         local left = math.abs(drop) >= 0.3 and self.elev - drop or self.elev
@@ -179,34 +193,34 @@ function E:Land(air, jumped, spin, now, water, flip)
         if stillUp then self.raised, self.elev = true, left end
         if stillUp and drop < C.DROP_RAISED then
             self:Add(prefix .. "Line Hop", 50 + spinPts, { spin = steps * 180, landing = landing })
-            if flip then self:Add("Moonflip", C.MOONFLIP) end
+            self:AddExtras(extras)
         else
-            self:AddDrop(math.max(drop, 0), steps, prefix, spinPts, water, flip, landing)
+            self:AddDrop(math.max(drop, 0), steps, prefix, spinPts, water, extras, landing)
         end
     elseif drop >= C.DROP_UNSEEN then
         self:AddGrind("Ledge Run", C.LEDGE_RUN_CAP, 3, drop)
         self:ResetLine()
-        self:AddDrop(drop, steps, prefix, spinPts, water, flip, landing)
+        self:AddDrop(drop, steps, prefix, spinPts, water, extras, landing)
     else
         self:ResetLine()
         local c = self.combo
         if not c then self.lastLand = now return end
-        -- A spin or flip on level ground can hold a combo together, but only twice in a row.
-        if steps == 0 and not flip or c.flat >= C.FLAT_LINKS then return end
+        -- A spin or a trick in the air on level ground can hold a combo together, but only twice in a row.
+        if steps == 0 and not extras or c.flat >= C.FLAT_LINKS then return end
         c.flat = c.flat + 1
         if steps > 0 then self:Add(prefix .. "Flat Spin", spinPts, { spin = steps * 180, landing = landing }) end
-        if flip then self:Add("Moonflip", C.MOONFLIP) end
+        self:AddExtras(extras)
         self:MarkSafe()
     end
     self.lastLand = now
 end
 
-function E:AddDrop(drop, steps, prefix, spinPts, water, flip, landing)
+function E:AddDrop(drop, steps, prefix, spinPts, water, extras, landing)
     local name = prefix .. (water and "Splashdown" or DropName(drop))
     -- Height and spin multiply each other, so a high spin beats the two done apart.
     self:Add(name, ns.DropPoints(drop) + spinPts * (1 + drop / 10),
         { spin = steps * 180, drop = drop, landing = landing })
-    if flip then self:Add("Moonflip", C.MOONFLIP) end
+    self:AddExtras(extras)
     self.combo.flat = 0
     self:MarkSafe()
 end

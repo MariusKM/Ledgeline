@@ -22,7 +22,7 @@ end
 
 local function Land(air, spin)
     local e = NewEngine()
-    e:Land(air, true, spin, 1, false, false)
+    e:Land(air, true, spin, 1, false)
     return e.combo and e.combo.tricks[#e.combo.tricks], e
 end
 
@@ -68,12 +68,12 @@ end)
 
 Test("flat spins and line hops are rated", function()
     local _, e = Land(HOP, 45)
-    e:Land(FLAT, true, 270, 2, false, false)
+    e:Land(FLAT, true, 270, 2, false)
     local t = e.combo.tricks[#e.combo.tricks]
     Equal(t.name, "180 Line Hop")
     Equal(t.points, 75, "sketchy line hop")
     _, e = Land(DROP, 45)
-    e:Land(FLAT, true, 180, 2, false, false)
+    e:Land(FLAT, true, 180, 2, false)
     t = e.combo.tricks[#e.combo.tricks]
     Equal(t.name, "180 Flat Spin")
     Equal(t.points, 125, "clean flat spin")
@@ -81,9 +81,9 @@ end)
 
 Test("grinds and Moonflips are not rated", function()
     local e = NewEngine()
-    e:Land(HOP, true, 0, 1, false, false)
+    e:Land(HOP, true, 0, 1, false)
     e:Ground(10, 0.1, 2)
-    e:Land(DROP, true, 90, 3, false, true)
+    e:Land(DROP, true, 90, 3, false, { "Moonflip" })
     for _, t in ipairs(e.combo.tricks) do
         if t.name == "Moonflip" then Equal(t.landing, nil); Equal(t.points, 150) end
         if t.name == "Grind" then Equal(t.landing, nil) end
@@ -161,6 +161,8 @@ Test("runs do not mix with versions that score differently", function()
     Equal(b.Run:Offered(), false, "we take a 0.4.1 invitation")
     b.Run:ReceiveOffer("A", "123456:f:130:0:2")
     Equal(b.Run:Offered(), false, "we take a 0.5.0 invitation")
+    b.Run:ReceiveOffer("A", "123456:f:130:0:3")
+    Equal(b.Run:Offered(), false, "we take a 0.5.1 invitation")
 end)
 
 ---------------------------------------------------------------- combo counter

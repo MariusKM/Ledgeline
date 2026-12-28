@@ -1,4 +1,4 @@
-LEDGELINE 0.5.1 - a parkour mini game for WoW: Forever
+LEDGELINE 0.6.0 - a parkour mini game for WoW: Forever
 
 INSTALL (Windows)
 1. In Battle.net pick WoW: Forever, click the gear next to Play, then Show in Explorer.
@@ -21,6 +21,7 @@ HOW TO SCORE
   landed within 30 degrees is Clean and pays 25% more. Any landing more than 60 degrees off is
   Sketchy and pays half, but the combo goes on. Clean tricks are green in the combo counter,
   sketchy ones red.
+- Add tricks in the air and right after landing. See MORE TRICKS below.
 - Jump again within 2 seconds to keep the combo going. Each trick adds 1 to the multiplier.
 - Repeating the same trick in one combo pays less each time.
 - A hard fall loses the combo and empties the special meter. Set the limit in Options, from
@@ -37,21 +38,32 @@ Hop Ups, Grinds and Ledge Runs only pay less when repeated inside one combo.
 
 2-MINUTE RUNS
 Open the Party tab and press Start 2-min run. Party members press Join run or type /ledge join.
-Everyone needs 0.5.1 or newer and plays by the same rules: bail on, repeat penalty on, no
+Everyone needs 0.6.0 or newer and plays by the same rules: bail on, repeat penalty on, no
 special meter. A run is on foot or mounted, depending on the player who starts it, and only
 combos made that way count. You can join late, and you can also run alone.
 
 H-O-R-S-E
 Open the Party tab and click Start a game, or type /ledge horse. Others press Join game or type
-/ledge join within 20 seconds. Everyone needs 0.4.1 or newer.
+/ledge join within 20 seconds. Everyone needs 0.6.0 or newer.
 - The setter has 30 seconds to bank a combo. Its first 5 tricks are the chain to copy.
 - Everyone else then gets one try, all at the same time, within 45 seconds. Your try starts when
   you land the first trick of the chain, so a wrong start does not count.
 - Same tricks, same order. More spin is fine. Drops need roughly the same height. A short grind
-  between tricks is forgiven.
+  or an extra Fakie between tricks is forgiven.
 - Miss and you get a letter. Spell the word and you are out. The setter changes every round.
 - Combat voids your try without a letter, but the clock keeps running.
 - Options: pick HORSE, PONY or PIG, and lock your chains to your saved spots.
+
+MORE TRICKS
+Each works once per jump and pays 100 points before the multiplier.
+- Spellflip: cast an instant spell in the air. All spells count as the same trick.
+- Weapon Swap: equip another weapon, shield or off-hand item in the air.
+- Fakie: land with your back to where you are going, then keep walking backwards for 2 yards.
+  Hold the walk backwards key as you land.
+- Take a Seat: land, stop and sit down within 0.75 seconds, with the sit key or /sit.
+Spellflips and Weapon Swaps need 0.4 seconds before you land. A late one does not count, but you
+do not bail. Fakie and Take a Seat need a landing that scored. On top of something they are only
+earned once you come down.
 
 MOONFLIP (night elves only)
 Set a key with /ledge key X, then press it in mid-air, once per jump, at least 0.4 seconds

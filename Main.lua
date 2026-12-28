@@ -249,6 +249,69 @@ local function SetMoonKey(key)
     UI:Refresh()
 end
 
+---------------------------------------------------------------- more tricks in the air
+-- Once per jump each. Unlike a late Moonflip, a late one is only ignored: the game confirms
+-- these with a delay, so being late is not always the player's fault.
+local AIR_TRICKS = { "Spellflip", "Weapon Swap" }
+
+local function AirTrick(name, at)
+    if air and air.valid and not calibrating and not air[name] then air[name] = at end
+end
+
+-- What was done early enough, as a list for the scoring rules, or nil.
+local function Extras(a, now)
+    local list = {}
+    if a.flip then list[1] = "Moonflip" end
+    for _, name in ipairs(AIR_TRICKS) do
+        if a[name] and now - a[name] >= C.FLIP_TIME then list[#list + 1] = name
+        elseif a[name] and ns.debug then Say(name .. " was too close to the landing") end
+    end
+    return #list > 0 and list or nil
+end
+
+---------------------------------------------------------------- tricks right after landing
+local FAKIE_YARDS, FAKIE_TIME = 2, 1.5
+local FAKIE_GRACE = 0.25   -- seconds after landing to get your feet sorted
+local SEAT_TIME = 0.75
+local after                -- the last landing that counted: { at, backwards, walked, seat }
+
+-- Direction of a movement compared with a facing: 0 is ahead, 90 is left, 180 is behind.
+local function Bearing(west, north, facing)
+    return (math.deg(math.atan2(west, north) - facing) + 180) % 360 - 180
+end
+
+local function WentBackwards(a, f)
+    if not (a.x and f and ns.pos) then return false end
+    local west, north = ns.pos.x - a.x, ns.pos.y - a.y
+    return west * west + north * north >= 1 and math.abs(Bearing(west, north, f)) >= 135
+end
+
+-- Called while on the ground. Landing backwards and walking on the same way is a Fakie.
+local function CheckFakie(west, north, dist, f, now)
+    if not after or not after.backwards then return end
+    if now - after.at > FAKIE_TIME then after.backwards = false return end
+    if dist == 0 or not f then return end
+    if math.abs(Bearing(west, north, f)) >= 135 then
+        after.walked = after.walked + dist
+        if after.walked >= FAKIE_YARDS then
+            after.backwards = false
+            engine:AfterLanding("Fakie", now)
+        end
+    elseif now - after.at > FAKIE_GRACE then
+        after.backwards = false
+    end
+end
+
+-- The game does not say whether you sit, so this goes by the key or /sit. Both do nothing
+-- while you move, and pressing twice stands you up, so only the first press counts.
+local function Sit()
+    local now = GetTime()
+    if not after or after.seat or air or ns.mode ~= "foot" or now - after.at > SEAT_TIME then return end
+    if Plain(IsPlayerMoving()) or Plain(IsFalling()) then return end
+    after.seat = true
+    engine:AfterLanding("Take a Seat", now)
+end
+
 -- For debug: when something happened, compared with the jump.
 local landedAt
 function ns.AirTag()
@@ -263,13 +326,14 @@ local function Travel(a)
     if not (a.x and a.f and ns.pos) then return "unknown" end
     local west, north = ns.pos.x - a.x, ns.pos.y - a.y
     if west * west + north * north < 1 then return "on the spot" end
-    local deg = (math.deg(math.atan2(west, north) - a.f) + 180) % 360 - 180
+    local deg = Bearing(west, north, a.f)
     return math.abs(deg) <= 45 and "forwards" or math.abs(deg) >= 135 and "backwards" or deg > 0 and "left" or "right"
 end
 
-local function EndAir(now)
+local function EndAir(now, f)
     local a = air
     air, landedAt = nil, now
+    if now - a.start >= C.MIN_AIR then after = nil end -- a bump does not end a Fakie
     if not a.valid then return end
     local seconds = now - a.start
     local spin = math.deg(a.spin)
@@ -290,8 +354,11 @@ local function EndAir(now)
         if engine.combo then engine:Bail(reason) else UI:ShowResult("BAIL!", reason, now) end
         return
     end
-    engine:Land(seconds, a.jumped, spin, now, water, a.flip ~= nil)
+    engine:Land(seconds, a.jumped, spin, now, water, Extras(a, now))
     if not water then
+        if engine.combo and engine.lastLand == now then
+            after = { at = now, backwards = WentBackwards(a, f), walked = 0 }
+        end
         Landed(now, ns.DropAfter(a.jumped and seconds + engine.airOffset or seconds, a.jumped))
     end
 end
@@ -311,7 +378,7 @@ local function OnUpdate(_, dt)
         -- Bank to the scoreboard the combo was made on before switching.
         ns.Horse:Interrupt(not UnitIsDeadOrGhost("player") and engine.combo)
         if UnitIsDeadOrGhost("player") then engine:Bail("You died") else engine:Finish() end
-        ns.mode, calibrating = mode, nil
+        ns.mode, calibrating, after = mode, nil, nil
         if air then air.valid = false end
         LoadOffset()
     end
@@ -332,6 +399,7 @@ local function OnUpdate(_, dt)
     end
 
     if paused then
+        after = nil
         -- Mark the whole fall as void, even if the pause ends before landing.
         air = falling and { valid = false, spin = 0, start = now } or nil
         if UnitIsDeadOrGhost("player") then engine:Bail("You died")
@@ -350,7 +418,9 @@ local function OnUpdate(_, dt)
     else
         if air then
             AddTurn(f) -- a fast spin turns several degrees in the landing frame alone
-            EndAir(now)
+            EndAir(now, f)
+        elseif x and px then
+            CheckFakie(x - px, y - py, Plain(IsPlayerMoving()) and dist or 0, f, now)
         end
         if IsSwimming() then dist = 0 end
         if not Plain(IsPlayerMoving()) then dist = 0 end -- boats and lifts carry you
@@ -469,6 +539,13 @@ function events.ADDON_LOADED(name)
         hooksecurefunc("JumpOrAscendStart", function() lastJump = GetTime() end)
         ns.jumpHooked = true
     end
+    if type(SitStandOrDescendStart) == "function" then hooksecurefunc("SitStandOrDescendStart", Sit) end
+    local function Emote(token)
+        token = Plain(token)
+        if type(token) == "string" and token:upper() == "SIT" then Sit() end
+    end
+    if C_ChatInfo and C_ChatInfo.PerformEmote then hooksecurefunc(C_ChatInfo, "PerformEmote", Emote)
+    elseif DoEmote then hooksecurefunc("DoEmote", Emote) end
     SLASH_LEDGELINE1 = "/ledge"
     SLASH_LEDGELINE2 = "/ledgeline"
     SlashCmdList.LEDGELINE = Command
@@ -495,6 +572,26 @@ function events.UNIT_COMBAT(unit, action)
         hurtAt = GetTime()
         CheckBail()
     end
+end
+
+-- The game also reports casts the player did not start, so a Spellflip needs both halves:
+-- sent while in the air, and then succeeded.
+local sent
+
+function events.UNIT_SPELLCAST_SENT(unit, _, cast)
+    if Plain(unit) == "player" then sent = { cast = Plain(cast), air = air, at = GetTime() } end
+end
+
+function events.UNIT_SPELLCAST_SUCCEEDED(unit, cast)
+    if Plain(unit) ~= "player" or not sent or sent.cast ~= Plain(cast) then return end
+    if air and sent.air == air then AirTrick("Spellflip", sent.at) end
+    sent = nil
+end
+
+local WEAPON_SLOTS = { [16] = true, [17] = true, [18] = true }
+
+function events.PLAYER_EQUIPMENT_CHANGED(slot)
+    if WEAPON_SLOTS[Plain(slot) or 0] then AirTrick("Weapon Swap", GetTime()) end
 end
 
 function events.GROUP_ROSTER_UPDATE() Comm:RosterChanged() end

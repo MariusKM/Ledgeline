@@ -96,7 +96,7 @@ COMMANDS
 /ledge move       drag the combo display
 /ledge on, off    start or stop scoring
 /ledge status     why scoring is paused
-/ledge debug      print each landing to chat
+/ledge debug      print each landing to chat, and spells, emotes, weapons and gear you use
 
 LIMITS
 WoW does not tell add-ons your height or what you stand on. Ledgeline works out height

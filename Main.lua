@@ -249,9 +249,27 @@ local function SetMoonKey(key)
     UI:Refresh()
 end
 
+-- For debug: when something happened, compared with the jump.
+local landedAt
+function ns.AirTag()
+    local now = GetTime()
+    if air then return ("air %.2f s"):format(now - air.start) end
+    if landedAt and now - landedAt < 1 then return ("%.2f s after landing"):format(now - landedAt) end
+    return "ground"
+end
+
+-- For debug: which way the jump went, compared with where you faced at take-off.
+local function Travel(a)
+    if not (a.x and a.f and ns.pos) then return "unknown" end
+    local west, north = ns.pos.x - a.x, ns.pos.y - a.y
+    if west * west + north * north < 1 then return "on the spot" end
+    local deg = (math.deg(math.atan2(west, north) - a.f) + 180) % 360 - 180
+    return math.abs(deg) <= 45 and "forwards" or math.abs(deg) >= 135 and "backwards" or deg > 0 and "left" or "right"
+end
+
 local function EndAir(now)
     local a = air
-    air = nil
+    air, landedAt = nil, now
     if not a.valid then return end
     local seconds = now - a.start
     local spin = math.deg(a.spin)
@@ -260,7 +278,7 @@ local function EndAir(now)
         local t = a.jumped and seconds + engine.airOffset or seconds
         Say(("%s, %.2f s, drop %.1f yd, turned %.0f deg (%s)"):format(a.jumped and "jump" or "walked off",
             seconds, ns.DropAfter(t, a.jumped), spin, ns.Landing(spin))
-            .. (", about %d%% fall damage"):format(ns.FallShare(ns.DropAfter(t, a.jumped))))
+            .. (", about %d%% fall damage, travelled %s"):format(ns.FallShare(ns.DropAfter(t, a.jumped)), Travel(a)))
     end
     if calibrating then
         if a.jumped then Calibrate(seconds) end
@@ -325,7 +343,8 @@ local function OnUpdate(_, dt)
         if not air then
             -- Some clients may only report the way down, so allow for a late start then.
             local grace = (calibrating or engine.airOffset > 0.25) and 0.6 or 0.35
-            air = { start = now, jumped = not ns.jumpHooked or now - lastJump < grace, spin = 0, valid = not wasPaused }
+            air = { start = now, jumped = not ns.jumpHooked or now - lastJump < grace, spin = 0, valid = not wasPaused,
+                x = px, y = py, f = pf }
         end
         AddTurn(f)
     else
@@ -403,7 +422,8 @@ local function Command(input)
         Say(PauseReason() and "paused, " .. PauseReason() or "ready")
     elseif cmd == "debug" then
         ns.debug = not ns.debug
-        Say("landing details " .. (ns.debug and "on" or "off"))
+        ns.Probe:Set(ns.debug)
+        Say("landing and action details " .. (ns.debug and "on" or "off"))
     else
         Say("/ledge opens the scoreboard. Also: run, horse, join, leave, spot NAME, accept, reset, mounted, font, move, layout, calibrate, key X, sound, on, off, status, debug")
     end

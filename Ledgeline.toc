@@ -10,4 +10,5 @@ Extras.lua
 Challenge.lua
 Horse.lua
 UI.lua
+Probe.lua
 Main.lua

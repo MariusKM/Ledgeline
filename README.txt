@@ -1,4 +1,4 @@
-LEDGELINE 0.5.0 - a parkour mini game for WoW: Forever
+LEDGELINE 0.5.1 - a parkour mini game for WoW: Forever
 
 INSTALL (Windows)
 1. In Battle.net pick WoW: Forever, click the gear next to Play, then Show in Explorer.
@@ -17,9 +17,10 @@ HOW TO SCORE
 - Jump up onto a crate, fence or wall. Run along it to grind. Higher pays more.
 - Jump or walk off to earn it. Points bank 2 seconds after you come down.
 - Turn in the air for 180, 360, 540, 720. Spins pay more on bigger drops.
-- Land straight. Facing the way you took off, or exactly backwards, is what counts. Within 30
-  degrees is Clean and pays 25% more. More than 60 degrees off is Sketchy and pays half, but
-  the combo goes on. Clean tricks are green in the combo counter, sketchy ones red.
+- Land straight. Facing the way you took off, or exactly backwards, is what counts. A spin
+  landed within 30 degrees is Clean and pays 25% more. Any landing more than 60 degrees off is
+  Sketchy and pays half, but the combo goes on. Clean tricks are green in the combo counter,
+  sketchy ones red.
 - Jump again within 2 seconds to keep the combo going. Each trick adds 1 to the multiplier.
 - Repeating the same trick in one combo pays less each time.
 - A hard fall loses the combo and empties the special meter. Set the limit in Options, from
@@ -36,7 +37,7 @@ Hop Ups, Grinds and Ledge Runs only pay less when repeated inside one combo.
 
 2-MINUTE RUNS
 Open the Party tab and press Start 2-min run. Party members press Join run or type /ledge join.
-Everyone needs 0.5.0 or newer and plays by the same rules: bail on, repeat penalty on, no
+Everyone needs 0.5.1 or newer and plays by the same rules: bail on, repeat penalty on, no
 special meter. A run is on foot or mounted, depending on the player who starts it, and only
 combos made that way count. You can join late, and you can also run alone.
 

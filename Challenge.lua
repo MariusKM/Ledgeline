@@ -9,7 +9,7 @@ local CODE = { foot = "f", mount = "m" }
 local MODE = { f = "foot", m = "mount" }
 -- Raise this when tricks pay differently, so that players in a run all score alike.
 -- Versions that expect another number, or none, ignore the invitation.
-local SCORING = 2
+local SCORING = 3
 local WORD = { foot = "on foot", mount = "mounted" }
 
 local function Short(key) return ns.Comm.Label(key) end

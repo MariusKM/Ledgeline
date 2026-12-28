@@ -1,7 +1,7 @@
 ## Interface: 16001, 16002
 ## Title: Ledgeline
 ## Notes: A parkour mini game. Hop up, run the line, spin off, bank the combo. Type /ledge
-## Version: 0.5.0
+## Version: 0.5.1
 ## SavedVariables: LedgelineDB
 
 Engine.lua

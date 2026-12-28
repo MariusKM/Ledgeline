@@ -27,7 +27,7 @@ local function Land(air, spin)
 end
 
 Test("landings are rated by distance from the nearest 180", function()
-    for spin, want in pairs({ [0] = "clean", [30] = "clean", [31] = "normal", [60] = "normal",
+    for spin, want in pairs({ [0] = "normal", [30] = "normal", [31] = "normal", [60] = "normal",
         [61] = "sketchy", [90] = "sketchy", [119] = "sketchy", [120] = "normal", [150] = "clean",
         [180] = "clean", [210] = "clean", [270] = "sketchy", [330] = "clean", [360] = "clean", [540] = "clean" }) do
         Equal(Land(HOP, spin).landing, want, spin .. " degrees")
@@ -40,9 +40,13 @@ Test("a normal landing pays what it did before", function()
     Equal(Land(HOP, 45).points, math.floor(30 - 40 * ns.DropAfter(HOP, true) + 0.5))
 end)
 
-Test("a clean landing pays 25% more", function()
+Test("landing straight without a spin pays no bonus", function()
+    Equal(Land(HOP, 0).points, Land(HOP, 45).points)
+end)
+
+Test("a clean spin pays 25% more", function()
     local _, ns = NewEngine()
-    Equal(Land(HOP, 0).points, math.floor((30 - 40 * ns.DropAfter(HOP, true)) * 1.25 + 0.5))
+    Equal(Land(HOP, 180).points, math.floor((30 - 40 * ns.DropAfter(HOP, true) + ns.SpinPoints(1)) * 1.25 + 0.5))
 end)
 
 Test("a sketchy landing pays half and keeps the combo", function()
@@ -155,6 +159,8 @@ Test("runs do not mix with versions that score differently", function()
     Equal(a.sent:sub(3):match("^(%d%d%d%d%d%d):([fm]):(%d%d?%d?):([0-5])$"), nil, "0.4.1 reads our invitation")
     b.Run:ReceiveOffer("A", "123456:f:130:0")
     Equal(b.Run:Offered(), false, "we take a 0.4.1 invitation")
+    b.Run:ReceiveOffer("A", "123456:f:130:0:2")
+    Equal(b.Run:Offered(), false, "we take a 0.5.0 invitation")
 end)
 
 ---------------------------------------------------------------- combo counter

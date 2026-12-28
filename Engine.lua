@@ -54,11 +54,12 @@ function ns.SpinSteps(degrees)
 end
 
 -- How straight you came down: degrees from the nearest half turn since take-off, so landing
--- backwards after a 180 is as clean as not turning at all.
+-- backwards after a 180 is fine. Only spins can be clean: a straight jump is just normal.
 function ns.Landing(degrees)
     local off = math.abs(degrees) % 180
     off = math.min(off, 180 - off)
-    return off <= C.CLEAN and "clean" or off <= C.SKETCHY and "normal" or "sketchy"
+    if off <= C.CLEAN and ns.SpinSteps(degrees) > 0 then return "clean" end
+    return off <= C.SKETCHY and "normal" or "sketchy"
 end
 
 function ns.SpinPoints(steps) return 50 * steps * (steps + 1) end

@@ -1,0 +1,237 @@
+-- Scoring rules. No game API calls in here, so this file can be tested outside WoW.
+--
+-- The client does not tell add-ons how high the player is or what they stand on.
+-- Height is worked out from time in the air: a jump on level ground always lasts
+-- the same time, so landing early means you landed higher, and late means lower.
+local _, ns = ...
+
+local E = {}
+E.__index = E
+ns.Engine = E
+
+local C = {
+    GRAVITY = 19.29,        -- yards per second squared
+    JUMP_SPEED = 7.956,     -- upward speed of a normal jump, yards per second
+    MAX_FALL_SPEED = 60.15,
+    MIN_AIR = 0.2,          -- shorter than this is a bump in the ground
+    HOP_UP = 0.5,           -- yards gained to count as standing on something
+    DROP_RAISED = 1.0,      -- drop needed when we saw you hop up
+    DROP_UNSEEN = 3.0,      -- drop needed when we did not (stairs, ramps, hills)
+    COMBO_WINDOW = 2.0,     -- seconds to start the next jump after coming down
+    RAISED_IDLE = 20,       -- seconds without a jump before a raised line expires
+    GRIND_MIN = 2, GRIND_CAP = 60, LEDGE_RUN_CAP = 30,
+    MAX_MULT = 20, FLAT_LINKS = 2,
+    MOONFLIP = 150,
+    FLIP_TIME = 0.4,        -- seconds a Moonflip needs before landing
+    HEAT_PER_TRICK = 8,     -- special meter, out of 100, per different trick banked
+    HOT_SECONDS = 15,
+    REMEMBER = 8,           -- how many banked tricks the repeat penalty looks back on
+}
+ns.C = C
+C.FLAT_AIR = 2 * C.JUMP_SPEED / C.GRAVITY
+
+local REPEAT = { 1, 0.75, 0.5, 0.25, 0.1 } -- within one combo
+local STALE = { 1, 0.9, 0.8, 0.7, 0.6, 0.5 } -- across recent combos
+
+-- Every line needs these, so doing them again is not lack of imagination.
+local function Structural(name)
+    return name == "Hop Up" or name == "Grind" or name == "Ledge Run"
+end
+
+-- Yards below the take-off point after t seconds. Negative means above it.
+function ns.DropAfter(t, jumped)
+    local v0 = jumped and C.JUMP_SPEED or 0
+    local tMax = (C.MAX_FALL_SPEED + v0) / C.GRAVITY
+    if t <= tMax then return 0.5 * C.GRAVITY * t * t - v0 * t end
+    return 0.5 * C.GRAVITY * tMax * tMax - v0 * tMax + C.MAX_FALL_SPEED * (t - tMax)
+end
+
+-- Nearest-step rounding with 30 degrees of forgiveness: 150 counts as a 180.
+function ns.SpinSteps(degrees)
+    return math.floor((math.abs(degrees) + 30) / 180)
+end
+
+function ns.SpinPoints(steps) return 50 * steps * (steps + 1) end
+function ns.DropPoints(yards) return 25 * yards + 1.5 * yards * yards end
+
+local function DropName(yards)
+    if yards >= 30 then return "Skyfall"
+    elseif yards >= 15 then return "Rooftop Drop"
+    elseif yards >= 6 then return "Big Drop"
+    elseif yards >= 2 then return "Drop" end
+    return "Step Off"
+end
+
+-- cb: OnTrick(trick, combo), OnGrindStart(), OnBank(points, combo), OnLost(combo)
+function E.New(cb)
+    return setmetatable({ cb = cb, airOffset = 0, raised = false, elev = 0,
+        line = 0, still = 0, lastLand = 0, now = 0,
+        -- rules: heat = special meter, stale = repeat penalty across combos
+        rules = {}, heat = 0, recent = {} }, E)
+end
+
+function E:Notify(name, ...)
+    if self.cb[name] then self.cb[name](...) end
+end
+
+function E:Hot()
+    return self.rules.heat and self.hotUntil ~= nil and self.now < self.hotUntil
+end
+
+function E:Staleness(name)
+    if not self.rules.stale or Structural(name) then return 1 end
+    local n = 1
+    for _, old in ipairs(self.recent) do if old == name then n = n + 1 end end
+    return STALE[math.min(n, #STALE)]
+end
+
+function E:ResetLine()
+    self.raised, self.elev, self.line, self.still = false, 0, 0, 0
+    self.grindAnnounced = false
+end
+
+function E:Add(name, points, info)
+    local c = self.combo
+    if not c then
+        c = { base = 0, count = 0, seen = {}, tricks = {}, flat = 0, safeBase = 0, safeCount = 0 }
+        self.combo = c
+    end
+    local n = (c.seen[name] or 0) + 1
+    c.seen[name] = n
+    points = points * REPEAT[math.min(n, #REPEAT)] * self:Staleness(name)
+    points = math.floor(points * (self:Hot() and 2 or 1) + 0.5)
+    c.base, c.count = c.base + points, c.count + 1
+    local trick = info or {}
+    trick.name, trick.points = name, points
+    c.tricks[#c.tricks + 1] = trick
+    c.mult = math.min(c.count, C.MAX_MULT)
+    self:Notify("OnTrick", trick, c)
+end
+
+-- Everything up to here is earned: you came down off the object.
+function E:MarkSafe()
+    local c = self.combo
+    if c then c.safeBase, c.safeCount = c.base, c.count end
+end
+
+-- Called while on the ground with yards moved and seconds passed since last call.
+function E:Ground(dist, dt, now)
+    self.now = now
+    if dist > 0 then
+        self.line, self.still = self.line + dist, 0
+        if self.raised and not self.grindAnnounced and self.line >= C.GRIND_MIN then
+            self.grindAnnounced = true
+            self:Notify("OnGrindStart")
+        end
+    else
+        self.still = self.still + dt
+        if not self.raised and self.still > 1.5 then self.line = 0 end
+    end
+    if self.raised then
+        if now - self.lastLand > C.RAISED_IDLE then self:Finish() end
+    elseif self.combo and now - self.lastLand > C.COMBO_WINDOW then
+        self:Finish()
+    end
+end
+
+function E:AddGrind(name, cap, rate, height)
+    if self.line >= C.GRIND_MIN then
+        local yards = math.min(self.line, cap)
+        self:Add(name, yards * rate * (1 + height / 3), { grind = yards })
+    end
+end
+
+-- air: seconds airborne. jumped: jump key used. spin: net degrees turned.
+function E:Land(air, jumped, spin, now, water, flip)
+    self.now = now
+    local t = jumped and air + self.airOffset or air
+    if t < C.MIN_AIR then return end
+    local drop = ns.DropAfter(t, jumped)
+    local steps = ns.SpinSteps(spin)
+    local prefix = steps > 0 and (steps * 180 .. " ") or ""
+    local spinPts = ns.SpinPoints(steps)
+    local wasRaised = self.raised
+
+    if jumped and -drop >= C.HOP_UP and not water then
+        if wasRaised then self:AddGrind("Grind", C.GRIND_CAP, 6, self.elev) end
+        local elev = self.elev - drop
+        self:ResetLine()
+        self.raised, self.elev = true, elev
+        self:Add(prefix .. "Hop Up", 30 - 40 * drop + spinPts, { spin = steps * 180 })
+        if flip then self:Add("Moonflip", C.MOONFLIP) end
+    elseif wasRaised then
+        self:AddGrind("Grind", C.GRIND_CAP, 6, self.elev)
+        local left = math.abs(drop) >= 0.3 and self.elev - drop or self.elev
+        local stillUp = left >= C.HOP_UP and not water
+        self:ResetLine()
+        if stillUp then self.raised, self.elev = true, left end
+        if stillUp and drop < C.DROP_RAISED then
+            self:Add(prefix .. "Line Hop", 50 + spinPts, { spin = steps * 180 })
+            if flip then self:Add("Moonflip", C.MOONFLIP) end
+        else
+            self:AddDrop(math.max(drop, 0), steps, prefix, spinPts, water, flip)
+        end
+    elseif drop >= C.DROP_UNSEEN then
+        self:AddGrind("Ledge Run", C.LEDGE_RUN_CAP, 3, drop)
+        self:ResetLine()
+        self:AddDrop(drop, steps, prefix, spinPts, water, flip)
+    else
+        self:ResetLine()
+        local c = self.combo
+        if not c then self.lastLand = now return end
+        -- A spin or flip on level ground can hold a combo together, but only twice in a row.
+        if steps == 0 and not flip or c.flat >= C.FLAT_LINKS then return end
+        c.flat = c.flat + 1
+        if steps > 0 then self:Add(prefix .. "Flat Spin", spinPts, { spin = steps * 180 }) end
+        if flip then self:Add("Moonflip", C.MOONFLIP) end
+        self:MarkSafe()
+    end
+    self.lastLand = now
+end
+
+function E:AddDrop(drop, steps, prefix, spinPts, water, flip)
+    local name = prefix .. (water and "Splashdown" or DropName(drop))
+    -- Height and spin multiply each other, so a high spin beats the two done apart.
+    self:Add(name, ns.DropPoints(drop) + spinPts * (1 + drop / 10),
+        { spin = steps * 180, drop = drop })
+    if flip then self:Add("Moonflip", C.MOONFLIP) end
+    self.combo.flat = 0
+    self:MarkSafe()
+end
+
+-- Bank what was earned by coming down. Anything after the last drop is lost.
+function E:Finish()
+    local c = self.combo
+    self.combo = nil
+    self:ResetLine()
+    if not c then return end
+    if c.safeCount == 0 then return self:Notify("OnLost", c) end
+    c.mult = math.min(c.safeCount, C.MAX_MULT)
+    self:Learn(c)
+    self:Notify("OnBank", c.safeBase * c.mult, c)
+end
+
+-- Fill the special meter and remember the tricks for the repeat penalty.
+function E:Learn(c)
+    local different, seen = 0, {}
+    for i = 1, c.safeCount do
+        local name = c.tricks[i].name
+        if not seen[name] then seen[name], different = true, different + 1 end
+        self.recent[#self.recent + 1] = name
+    end
+    while #self.recent > C.REMEMBER do table.remove(self.recent, 1) end
+    if self.rules.heat and not self:Hot() then
+        self.heat = self.heat + different * C.HEAT_PER_TRICK
+        if self.heat >= 100 then
+            self.heat, self.hotUntil = 0, self.now + C.HOT_SECONDS
+            self:Notify("OnHot")
+        end
+    end
+end
+
+function E:Bail(reason)
+    local c = self.combo
+    self.combo, self.heat, self.hotUntil = nil, 0, nil
+    self:ResetLine()
+    if c then self:Notify("OnLost", c, reason) end
+end

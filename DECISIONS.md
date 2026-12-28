@@ -4,7 +4,17 @@ What we decided and why, newest first. Ideas and open questions are in [TODO.md]
 
 ## Current state
 
-Version 0.6.0. The four new tricks pass the automated tests but have not been tried in the game yet.
+Version 0.7.0. The tricks added in 0.6.0 and 0.7.0 pass the automated tests but have not been tried in
+the game yet.
+
+## 0.7.0 (2026-12-28): Weapon Flip
+
+- **Added Weapon Flip:** draw or sheathe your weapon in the air with the sheathe key (Z), 100 points.
+  This is what the in-game test of "weapon swap" had meant.
+- **It needs the key press and a real change of the weapon state.** Casting can draw or sheathe a weapon
+  too, and that must not give away a second trick.
+- **Weapon Swap stays as its own trick** for equipping another weapon.
+- **Runs and H-O-R-S-E need 0.7.0 for everyone,** for the same reasons as in 0.6.0.
 
 ## 0.6.0 (2026-12-28): tricks in the air and after landing
 
@@ -13,7 +23,7 @@ Tested in the game first, using `/ledge debug`:
 | Action in the air | Result |
 |---|---|
 | Emotes | Do not work: "You can't do that while moving" |
-| Weapon swap | Works |
+| Drawing or sheathing the weapon (Z) | Works |
 | Instant spell on yourself | Works |
 
 - **Added Spellflip, Weapon Swap, Fakie and Take a Seat**, 100 points each. A Moonflip stays at 150.
@@ -22,8 +32,7 @@ Tested in the game first, using `/ledge debug`:
   Spellflip needs both the "sent" and the "succeeded" event.
 - **A late Spellflip or Weapon Swap is ignored, not a bail.** The game confirms these with a delay, so
   being late is not always the player's fault. A late Moonflip still bails.
-- **Drawing or sheathing a weapon does not count.** Casting can do that by itself, which would give
-  away a second trick.
+- **Drawing or sheathing a weapon does not count.** Changed in 0.7.0.
 - **A Fakie needs no spin.** Jumping off backwards and landing the same way counts too.
 - **Take a Seat goes by the key press or `/sit`.** The game does not tell add-ons whether you sit.
 - **H-O-R-S-E: an unplanned Fakie does not spoil a try,** because a few steps back happen by accident.

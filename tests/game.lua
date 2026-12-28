@@ -4,7 +4,8 @@ local function Nothing() end
 local function No() return false end
 
 -- Loads the add-on into a small stand-in for the game.
-local function Game()
+-- extra: optional function that gets the game and returns more functions for it.
+local function Game(extra)
     local g = { clock = 0, falling = false, facing = 0, north = 0, west = 0, sheath = 1, said = {}, frames = {} }
     local env = {
         GetTime = function() return g.clock end, IsFalling = function() return g.falling end,
@@ -17,6 +18,7 @@ local function Game()
         C_Spell = { GetSpellName = function(id) return id == 604 and "Test Spell" or nil end },
         print = function(s) g.said[#g.said + 1] = s end,
     }
+    for k, v in pairs(extra and extra(g) or {}) do env[k] = v end
     function env.hooksecurefunc(t, name, fn)
         if type(t) == "string" then t, name, fn = env, t, name end
         local old = t[name]

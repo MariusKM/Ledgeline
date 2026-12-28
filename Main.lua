@@ -252,10 +252,28 @@ end
 ---------------------------------------------------------------- more tricks in the air
 -- Once per jump each. Unlike a late Moonflip, a late one is only ignored: the game confirms
 -- these with a delay, so being late is not always the player's fault.
-local AIR_TRICKS = { "Spellflip", "Weapon Swap" }
+local AIR_TRICKS = { "Spellflip", "Weapon Flip", "Weapon Swap" }
 
 local function AirTrick(name, at)
     if air and air.valid and not calibrating and not air[name] then air[name] = at end
+end
+
+-- Casting can draw or sheathe a weapon too, so a Weapon Flip needs the key and then a change.
+local sheath      -- weapon state in the last frame
+local weaponKey   -- { air, from, at } after the key was pressed in the air
+
+local function WeaponKey()
+    if air then weaponKey = { air = air, from = sheath, at = GetTime() } end
+end
+
+local function WatchWeapon()
+    sheath = GetSheathState and Plain(GetSheathState())
+    if not weaponKey then return end
+    if weaponKey.air ~= air then weaponKey = nil
+    elseif sheath ~= weaponKey.from then
+        AirTrick("Weapon Flip", weaponKey.at)
+        weaponKey = nil
+    end
 end
 
 -- What was done early enough, as a list for the scoring rules, or nil.
@@ -384,6 +402,7 @@ local function OnUpdate(_, dt)
     end
     local paused = PauseReason()
     ApplyRules()
+    WatchWeapon()
     local y, x, _, map = UnitPosition("player")
     local f = GetPlayerFacing()
     x, y, f, map = Plain(x), Plain(y), Plain(f), Plain(map)
@@ -539,6 +558,7 @@ function events.ADDON_LOADED(name)
         hooksecurefunc("JumpOrAscendStart", function() lastJump = GetTime() end)
         ns.jumpHooked = true
     end
+    if type(ToggleSheath) == "function" then hooksecurefunc("ToggleSheath", WeaponKey) end
     if type(SitStandOrDescendStart) == "function" then hooksecurefunc("SitStandOrDescendStart", Sit) end
     local function Emote(token)
         token = Plain(token)

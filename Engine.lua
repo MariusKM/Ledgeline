@@ -22,7 +22,8 @@ local C = {
     GRIND_MIN = 2, GRIND_CAP = 60, LEDGE_RUN_CAP = 30,
     MAX_MULT = 20, FLAT_LINKS = 2,
     -- Tricks done during a jump or right after landing, on top of the jump itself.
-    EXTRA = { Moonflip = 150, Spellflip = 100, ["Weapon Swap"] = 100, Fakie = 100, ["Take a Seat"] = 100 },
+    EXTRA = { Moonflip = 150, Spellflip = 100, ["Weapon Flip"] = 100, ["Weapon Swap"] = 100,
+        Fakie = 100, ["Take a Seat"] = 100 },
     CLEAN = 30, SKETCHY = 60, -- degrees off a straight landing
     FLIP_TIME = 0.4,        -- seconds a trick in the air needs before landing
     HEAT_PER_TRICK = 8,     -- special meter, out of 100, per different trick banked

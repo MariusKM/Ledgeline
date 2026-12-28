@@ -1,5 +1,5 @@
 -- Run from the addon folder with Lua 5.1: lua tests/air_tricks_test.lua
--- Spellflip, Weapon Swap, Fakie and Take a Seat.
+-- Spellflip, Weapon Flip, Weapon Swap, Fakie and Take a Seat.
 local fails = 0
 local function Test(name, fn)
     local ok, err = pcall(fn)
@@ -71,10 +71,48 @@ Test("other gear is not a Weapon Swap", function()
     Equal(Tricks(g), "Hop Up")
 end)
 
+-- Z: the state may change at once or a moment later.
+local function Z(g) return function() g.env.ToggleSheath() g.sheath = g.sheath == 1 and 2 or 1 end end
+
+Test("drawing or sheathing with the key in the air is a Weapon Flip", function()
+    local g = Game()
+    Jump(g, HOP, { Z(g) })
+    Equal(Tricks(g), "Hop Up, Weapon Flip", "state changes after the key")
+    Equal(g.ns.engine.combo.tricks[2].points, 100, "points")
+    g = Game(function(game) return { ToggleSheath = function() game.sheath = 2 end } end)
+    Jump(g, HOP, { function() g.env.ToggleSheath() end })
+    Equal(Tricks(g), "Hop Up, Weapon Flip", "state changes with the key")
+end)
+
+Test("the weapon key without a change does not count", function()
+    local g = Game()
+    Jump(g, DROP, { function() g.env.ToggleSheath() end })
+    Equal(Tricks(g), "Drop")
+end)
+
+Test("a spell that draws or sheathes the weapon is no Weapon Flip", function()
+    local g = Game()
+    Jump(g, DROP, { function() Cast(g)() g.sheath = 2 end })
+    Equal(Tricks(g), "Drop, Spellflip")
+end)
+
+Test("the weapon key pressed on the ground does not count", function()
+    local g = Game()
+    g.env.ToggleSheath()
+    Jump(g, DROP, { function() g.sheath = 2 end })
+    Equal(Tricks(g), "Drop")
+end)
+
+Test("a Weapon Flip close to the ground does not count", function()
+    local g = Game()
+    Jump(g, DROP, { [10] = Z(g) })
+    Equal(Tricks(g), "Drop")
+end)
+
 Test("each counts once per jump, in a fixed order", function()
     local g = Game()
-    Jump(g, DROP, { Swap(g, 16), Swap(g, 17), Cast(g, "a"), Cast(g, "b") })
-    Equal(Tricks(g), "Drop, Spellflip, Weapon Swap")
+    Jump(g, DROP, { Swap(g, 16), Swap(g, 17), Z(g), Z(g), Cast(g, "a"), Cast(g, "b") })
+    Equal(Tricks(g), "Drop, Spellflip, Weapon Flip, Weapon Swap")
 end)
 
 Test("too close to the ground does not count, but does not bail either", function()
@@ -233,16 +271,18 @@ local function Play(ns, names)
 end
 local ALL = { "Drop", "Spellflip", "Weapon Swap", "Fakie", "Take a Seat" }
 
-Test("a H-O-R-S-E chain with the new tricks can be set and copied", function()
-    local chain = Play(NewHorse("S"), ALL)
+for _, tricks in ipairs({ ALL, { "Drop", "Weapon Flip" } }) do
+Test("a H-O-R-S-E chain can be set and copied: " .. table.concat(tricks, ", "), function()
+    local chain = Play(NewHorse("S"), tricks)
     assert(chain, "no chain was sent")
     local b = NewHorse("C")
     b.Horse.game.phase, b.Horse.game.setter = "S", 2
     b.Horse:Receive("K", "You", ("123456:1:%s:-"):format(chain))
-    Equal(#b.Horse.game.chain, 5, "chain length")
+    Equal(#b.Horse.game.chain, #tricks, "chain length")
     b.Horse.game.phase = "C"
-    Equal(Play(b, ALL), "1", "copied")
+    Equal(Play(b, tricks), "1", "copied")
 end)
+end
 
 Test("an unplanned Fakie does not spoil a try, a wrong trick does", function()
     local function Copy(names)
@@ -261,6 +301,8 @@ Test("H-O-R-S-E games do not mix with versions that lack the new tricks", functi
     Equal(a.sent.G:sub(3):match("^(%d%d%d%d%d%d):([fm]):(%d%d?):([1-3]):([0-5])$"), nil, "0.5.1 reads our invitation")
     b.Horse:Receive("G", "You", "123456:f:20:1:0")
     Equal(b.Horse:Offered(), false, "we take a 0.5.1 invitation")
+    b.Horse:Receive("G", "You", "123456:f:20:1:0:2")
+    Equal(b.Horse:Offered(), false, "we take a 0.6.0 invitation")
     b.Horse:Receive("G", "You", a.sent.G:sub(3))
     Equal(b.Horse:Offered(), true, "we take our own invitation")
 end)

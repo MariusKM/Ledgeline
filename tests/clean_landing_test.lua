@@ -163,6 +163,8 @@ Test("runs do not mix with versions that score differently", function()
     Equal(b.Run:Offered(), false, "we take a 0.5.0 invitation")
     b.Run:ReceiveOffer("A", "123456:f:130:0:3")
     Equal(b.Run:Offered(), false, "we take a 0.5.1 invitation")
+    b.Run:ReceiveOffer("A", "123456:f:130:0:4")
+    Equal(b.Run:Offered(), false, "we take a 0.6.0 invitation")
 end)
 
 ---------------------------------------------------------------- combo counter

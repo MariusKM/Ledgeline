@@ -25,10 +25,10 @@ local function Playing(p) return p.status ~= "x" and p.status ~= "g" end
 ---------------------------------------------------------------- tricks as short codes
 local KIND = { H = "Hop Up", G = "Grind", R = "Ledge Run", L = "Line Hop", F = "Flat Spin",
     D = "Drop", W = "Splashdown", M = "Moonflip", S = "Spellflip", E = "Weapon Swap", P = "Weapon Flip",
-    K = "Fakie", T = "Take a Seat" }
+    K = "Fakie", T = "Take a Seat", V = "Revert" }
 -- Raise this when a trick is added above. Versions that expect another number, or none,
 -- ignore the invitation, because they could not read the chains.
-local TRICKS = 3
+local TRICKS = 4
 
 local function Token(trick)
     local kind
@@ -57,7 +57,7 @@ local function Decode(text)
     if text == "-" then return {} end
     local chain = {}
     for part in (text .. ","):gmatch("([^,]*),") do
-        local kind, steps, height = part:match("^([HGRLFDWMSEPKT])(%d)%.?(%d?%d?)$")
+        local kind, steps, height = part:match("^([HGRLFDWMSEPKTV])(%d)%.?(%d?%d?)$")
         local isDrop = kind == "D" or kind == "W"
         if not kind or isDrop ~= (height ~= "") or #chain >= MAX_CHAIN then return end
         chain[#chain + 1] = { kind = kind, steps = tonumber(steps), height = tonumber(height) }

@@ -24,6 +24,9 @@ local C = {
     -- Tricks done during a jump or right after landing, on top of the jump itself.
     EXTRA = { Moonflip = 150, Spellflip = 100, ["Weapon Flip"] = 100, ["Weapon Swap"] = 100,
         Fakie = 100, ["Take a Seat"] = 100 },
+    TAKEOFF = { backwards = 50, sideways = 25 }, -- extra points for jumping off that way
+    TURN = 150,             -- degrees that count as a half turn
+    BLUR = 90,              -- degrees in one frame above which the direction is a guess
     CLEAN = 30, SKETCHY = 60, -- degrees off a straight landing
     FLIP_TIME = 0.4,        -- seconds a trick in the air needs before landing
     HEAT_PER_TRICK = 8,     -- special meter, out of 100, per different trick banked
@@ -55,12 +58,34 @@ function ns.SpinSteps(degrees)
     return math.floor((math.abs(degrees) + 30) / 180)
 end
 
+-- Watches for a Revert: at least a half turn one way and then at least a half turn back.
+-- Feed it every turn during a jump. t.revert is then the smaller of the two turns, in degrees,
+-- for the best pair so far, or nil. Turning back less than a half turn is only a wobble.
+function ns.TrackTurn(t, degrees)
+    -- A very fast spin or a stutter can look like a turn the other way for a frame.
+    if math.abs(degrees) > C.BLUR then return end
+    local at = (t.at or 0) + degrees
+    t.at = at
+    if not t.way then
+        t.low, t.high = math.min(t.low or 0, at), math.max(t.high or 0, at)
+        if at - t.low >= C.TURN then t.way, t.from, t.far = 1, t.low, at
+        elseif t.high - at >= C.TURN then t.way, t.from, t.far = -1, t.high, at end
+    elseif (at - t.far) * t.way > 0 then
+        t.far = at
+    elseif (t.far - at) * t.way >= C.TURN then
+        t.last = math.abs(t.far - t.from)
+        t.from, t.far, t.way = t.far, at, -t.way
+    end
+    if t.last then t.revert = math.max(t.revert or 0, math.min(t.last, math.abs(t.far - t.from))) end
+end
+
 -- How straight you came down: degrees from the nearest half turn since take-off, so landing
 -- backwards after a 180 is fine. Only spins can be clean: a straight jump is just normal.
-function ns.Landing(degrees)
+-- reverted: there was a Revert, so it was a spin even if the turns cancel out.
+function ns.Landing(degrees, reverted)
     local off = math.abs(degrees) % 180
     off = math.min(off, 180 - off)
-    if off <= C.CLEAN and ns.SpinSteps(degrees) > 0 then return "clean" end
+    if off <= C.CLEAN and (reverted or ns.SpinSteps(degrees) > 0) then return "clean" end
     return off <= C.SKETCHY and "normal" or "sketchy"
 end
 
@@ -154,7 +179,13 @@ function E:AddGrind(name, cap, rate, height)
     end
 end
 
-function E:AddExtras(names)
+-- revert: { steps, landing } or nil. boost: what the height does to spins.
+function E:AddExtras(names, revert, boost)
+    if revert then
+        -- Both turns pay like spins of their own, because they cancel out in the jump itself.
+        self:Add(revert.steps * 180 .. " Revert", 2 * ns.SpinPoints(revert.steps) * (boost or 1),
+            { spin = revert.steps * 180, landing = revert.landing })
+    end
     for _, name in ipairs(names or {}) do self:Add(name, C.EXTRA[name]) end
 end
 
@@ -167,8 +198,9 @@ function E:AfterLanding(name, now)
 end
 
 -- air: seconds airborne. jumped: jump key used. spin: net degrees turned.
--- extras: names of the tricks done on the way, or nil.
-function E:Land(air, jumped, spin, now, water, extras)
+-- extras: names of the tricks done on the way, or nil. turnedBack: degrees of a Revert, or nil.
+-- takeoff: "backwards", "sideways" or nil.
+function E:Land(air, jumped, spin, now, water, extras, turnedBack, takeoff)
     self.now = now
     local t = jumped and air + self.airOffset or air
     if t < C.MIN_AIR then return end
@@ -176,7 +208,11 @@ function E:Land(air, jumped, spin, now, water, extras)
     local steps = ns.SpinSteps(spin)
     local prefix = steps > 0 and (steps * 180 .. " ") or ""
     local spinPts = ns.SpinPoints(steps)
-    local landing = ns.Landing(spin)
+    local landing = ns.Landing(spin, turnedBack)
+    local revert = turnedBack and { steps = ns.SpinSteps(turnedBack), landing = landing }
+    local bonus = jumped and C.TAKEOFF[takeoff] or 0
+    if bonus == 0 then takeoff = nil end
+    local function Info(drop) return { spin = steps * 180, drop = drop, landing = landing, takeoff = takeoff } end
     local wasRaised = self.raised
 
     if jumped and -drop >= C.HOP_UP and not water then
@@ -184,8 +220,8 @@ function E:Land(air, jumped, spin, now, water, extras)
         local elev = self.elev - drop
         self:ResetLine()
         self.raised, self.elev = true, elev
-        self:Add(prefix .. "Hop Up", 30 - 40 * drop + spinPts, { spin = steps * 180, landing = landing })
-        self:AddExtras(extras)
+        self:Add(prefix .. "Hop Up", 30 - 40 * drop + spinPts + bonus, Info())
+        self:AddExtras(extras, revert)
     elseif wasRaised then
         self:AddGrind("Grind", C.GRIND_CAP, 6, self.elev)
         local left = math.abs(drop) >= 0.3 and self.elev - drop or self.elev
@@ -193,35 +229,35 @@ function E:Land(air, jumped, spin, now, water, extras)
         self:ResetLine()
         if stillUp then self.raised, self.elev = true, left end
         if stillUp and drop < C.DROP_RAISED then
-            self:Add(prefix .. "Line Hop", 50 + spinPts, { spin = steps * 180, landing = landing })
-            self:AddExtras(extras)
+            self:Add(prefix .. "Line Hop", 50 + spinPts + bonus, Info())
+            self:AddExtras(extras, revert)
         else
-            self:AddDrop(math.max(drop, 0), steps, prefix, spinPts, water, extras, landing)
+            self:AddDrop(math.max(drop, 0), prefix, spinPts, bonus, water, extras, revert, Info(math.max(drop, 0)))
         end
     elseif drop >= C.DROP_UNSEEN then
         self:AddGrind("Ledge Run", C.LEDGE_RUN_CAP, 3, drop)
         self:ResetLine()
-        self:AddDrop(drop, steps, prefix, spinPts, water, extras, landing)
+        self:AddDrop(drop, prefix, spinPts, bonus, water, extras, revert, Info(drop))
     else
         self:ResetLine()
         local c = self.combo
         if not c then self.lastLand = now return end
         -- A spin or a trick in the air on level ground can hold a combo together, but only twice in a row.
-        if steps == 0 and not extras or c.flat >= C.FLAT_LINKS then return end
+        if steps == 0 and not extras and not revert or c.flat >= C.FLAT_LINKS then return end
         c.flat = c.flat + 1
-        if steps > 0 then self:Add(prefix .. "Flat Spin", spinPts, { spin = steps * 180, landing = landing }) end
-        self:AddExtras(extras)
+        if steps > 0 then self:Add(prefix .. "Flat Spin", spinPts + bonus, Info()) end
+        self:AddExtras(extras, revert)
         self:MarkSafe()
     end
     self.lastLand = now
 end
 
-function E:AddDrop(drop, steps, prefix, spinPts, water, extras, landing)
+function E:AddDrop(drop, prefix, spinPts, bonus, water, extras, revert, info)
     local name = prefix .. (water and "Splashdown" or DropName(drop))
     -- Height and spin multiply each other, so a high spin beats the two done apart.
-    self:Add(name, ns.DropPoints(drop) + spinPts * (1 + drop / 10),
-        { spin = steps * 180, drop = drop, landing = landing })
-    self:AddExtras(extras)
+    local boost = 1 + drop / 10
+    self:Add(name, ns.DropPoints(drop) + spinPts * boost + bonus, info)
+    self:AddExtras(extras, revert, boost)
     self.combo.flat = 0
     self:MarkSafe()
 end

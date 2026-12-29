@@ -1,4 +1,4 @@
-LEDGELINE 0.7.0 - a parkour mini game for WoW: Forever
+LEDGELINE 0.8.0 - a parkour mini game for WoW: Forever
 
 INSTALL (Windows)
 1. In Battle.net pick WoW: Forever, click the gear next to Play, then Show in Explorer.
@@ -17,6 +17,9 @@ HOW TO SCORE
 - Jump up onto a crate, fence or wall. Run along it to grind. Higher pays more.
 - Jump or walk off to earn it. Points bank 2 seconds after you come down.
 - Turn in the air for 180, 360, 540, 720. Spins pay more on bigger drops.
+- Spin back the other way in the same jump for a Revert. See MORE TRICKS below.
+- Jump off backwards for 50 extra points, or sideways for 25. Running diagonally forwards does
+  not count, diagonally backwards does. Walking off an edge does not count.
 - Land straight. Facing the way you took off, or exactly backwards, is what counts. A spin
   landed within 30 degrees is Clean and pays 25% more. Any landing more than 60 degrees off is
   Sketchy and pays half, but the combo goes on. Clean tricks are green in the combo counter,
@@ -38,24 +41,28 @@ Hop Ups, Grinds and Ledge Runs only pay less when repeated inside one combo.
 
 2-MINUTE RUNS
 Open the Party tab and press Start 2-min run. Party members press Join run or type /ledge join.
-Everyone needs 0.7.0 or newer and plays by the same rules: bail on, repeat penalty on, no
+Everyone needs 0.8.0 or newer and plays by the same rules: bail on, repeat penalty on, no
 special meter. A run is on foot or mounted, depending on the player who starts it, and only
 combos made that way count. You can join late, and you can also run alone.
 
 H-O-R-S-E
 Open the Party tab and click Start a game, or type /ledge horse. Others press Join game or type
-/ledge join within 20 seconds. Everyone needs 0.7.0 or newer.
+/ledge join within 20 seconds. Everyone needs 0.8.0 or newer.
 - The setter has 30 seconds to bank a combo. Its first 5 tricks are the chain to copy.
 - Everyone else then gets one try, all at the same time, within 45 seconds. Your try starts when
   you land the first trick of the chain, so a wrong start does not count.
-- Same tricks, same order. More spin is fine. Drops need roughly the same height. A short grind
-  or an extra Fakie between tricks is forgiven.
+- Same tricks, same order. More spin is fine, and which way you jump off does not matter. Drops
+  need roughly the same height. A short grind or an extra Fakie between tricks is forgiven.
 - Miss and you get a letter. Spell the word and you are out. The setter changes every round.
 - Combat voids your try without a letter, but the clock keeps running.
 - Options: pick HORSE, PONY or PIG, and lock your chains to your saved spots.
 
 MORE TRICKS
-Each works once per jump and pays 100 points before the multiplier.
+- Revert: spin at least a 180 one way and then at least a 180 back in the same jump. It is as big
+  as the smaller of the two turns and pays for both, so 360 and 360 back is a 360 Revert. There is
+  no limit. Height and a clean or sketchy landing count as for any spin. If you turn back more than
+  once in a jump, the biggest Revert counts.
+The others each work once per jump and pay 100 points before the multiplier.
 - Spellflip: cast an instant spell in the air. All spells count as the same trick.
 - Weapon Flip: draw your weapon or put it away in the air, with the sheathe key (Z by default).
 - Weapon Swap: equip another weapon, shield or off-hand item in the air.

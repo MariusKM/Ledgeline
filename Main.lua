@@ -20,7 +20,7 @@ end
 local Sound = ns.Sound
 
 ns.OPTIONS = {
-    { "graffiti", "Graffiti lettering" }, { "splash", "Paint splash" }, { "sound", "Sounds" },
+    { "graffiti", "Graffiti lettering" }, { "splash", "Paint splash" }, { "fx", "Trick effects" }, { "sound", "Sounds" },
     { "bail", "Bail: a hard fall loses the combo" }, { "heat", "Special meter: double points" },
     { "stale", "Repeat penalty between combos" }, { "horseLock", "Lock my game chains to my spots" }, { "mounted", "Mounted mode" }, { "enabled", "Scoring" },
 }
@@ -41,7 +41,7 @@ local engine = ns.Engine.New({
     OnTrick = function(trick, combo)
         ns.Spots:Touch(combo)
         ns.Horse:OnTrick(trick, combo)
-        UI:ShowCombo(combo)
+        UI:ShowCombo(combo, GetTime())
         Sound("link" .. math.min(combo.count, 6))
         if trick.drop then Sound("land") end
         if (trick.spin or 0) >= 180 then Sound("spin") end
@@ -72,7 +72,7 @@ local engine = ns.Engine.New({
         ns.Horse:OnBank(combo)
         ns.CheckRank()
         UI:ShowResult("+" .. ns.Commas(points), record and "New best combo!" or combo.safeCount .. " tricks banked", GetTime())
-        UI:Splash(GetTime())
+        UI:Splash(GetTime(), points, record)
         Sound((record or points >= 5000) and "bankbig" or "bank")
         UI:Refresh()
         Comm:SendScore()
@@ -459,11 +459,11 @@ local function OnUpdate(_, dt)
     end
     local status, chain, letters = ns.Run:Tick(now)
     if not status then status, chain, letters = ns.Horse:Tick(now) end
-    if not status and engine:Hot() then
-        status = ("Double points %d"):format(math.ceil(engine.hotUntil - now))
-    end
+    -- The engine's clock stops while scoring is paused, so compare with the real time.
+    local hot = engine:Hot() and now < engine.hotUntil and engine.hotUntil - now or nil
+    if not status and hot then status = ("Double points %d"):format(math.ceil(hot)) end
     UI:SetStatus(status, chain, letters)
-    UI:Tick(now, left)
+    UI:Tick(now, left, not paused and hot or nil)
 end
 
 ---------------------------------------------------------------- commands
@@ -549,7 +549,7 @@ function events.ADDON_LOADED(name)
         end
     end
     Defaults(ns.db, { enabled = true, sound = true, mounted = false, boardScale = 1, boardRows = 10,
-        graffiti = true, splash = true, bail = true, bailAt = 50, heat = true, stale = true, horseLock = false, word = 1, bonus = 0, spots = {}, goals = {} })
+        graffiti = true, splash = true, fx = true, bail = true, bailAt = 50, heat = true, stale = true, horseLock = false, word = 1, bonus = 0, spots = {}, goals = {} })
     for _, mode in ipairs({ "foot", "mount" }) do
         ns.db[mode] = ns.db[mode] or {}
         Defaults(ns.db[mode], { total = 0, tricks = {}, session = NewSession(),

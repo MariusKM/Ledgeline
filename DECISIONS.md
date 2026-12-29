@@ -4,8 +4,20 @@ What we decided and why, newest first. Ideas and open questions are in [TODO.md]
 
 ## Current state
 
-Version 0.8.0. The tricks added in 0.6.0, 0.7.0 and 0.8.0 pass the automated tests but have not been tried in
+Version 0.9.0. The tricks added in 0.6.0, 0.7.0 and 0.8.0 and the effects in 0.9.0 pass the automated tests but have not been tried in
 the game yet.
+
+## 0.9.0 (2026-12-29): trick effects
+
+- **No shaders and no highlighted ledges.** We found no way for an add-on to bring its own shader, and
+  nothing that tells it where ledges or buildings are. So the effects are drawn on the screen.
+- **Added trick lettering, bigger paint bursts and a glow during double points.** They are short or soft,
+  and add no new panels.
+- **One lettering per landing,** for the trick worth most. A landing can score four tricks at once.
+- **The paint stops growing at 5,000 points.** Spins have no limit, so the paint needs one.
+- **The glow breathes slowly and never flashes,** and is hidden while scoring is paused.
+- **One switch for all three,** Trick effects in Options. Off, everything looks as in 0.8.0.
+- **Runs and H-O-R-S-E still work with 0.8.0,** because scoring did not change.
 
 ## 0.8.0 (2026-12-29): Revert and take-off bonus
 

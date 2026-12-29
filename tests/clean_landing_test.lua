@@ -171,12 +171,12 @@ end)
 Test("the counter colors landings and names the latest one", function()
     local env = setmetatable({ CreateFrame = function() return {} end }, { __index = _G })
     local _, ns = NewEngine()
-    ns.Comm, ns.Run, ns.Horse = {}, {}, {}
+    ns.Comm, ns.Run, ns.Horse, ns.db = {}, {}, {}, {}
     setfenv(assert(loadfile("UI.lua")), env)("Ledgeline", ns)
     local shown
     local none = function() end
     local frame = { SetText = none, Hide = none, Show = none, SetAlpha = none }
-    ns.UI.hud = { big = frame, splash = frame, list = { SetText = function(_, s) shown = s end }, SetAlpha = none, Show = none }
+    ns.UI.hud = { big = frame, splash = frame, burst = frame, list = { SetText = function(_, s) shown = s end }, SetAlpha = none, Show = none }
     ns.UI:ShowCombo({ base = 1, mult = 4, tricks = { { name = "Hop Up", landing = "clean" }, { name = "Grind" },
         { name = "Drop", landing = "sketchy" }, { name = "Moonflip" } } })
     Equal(shown, "|cff5ce6bfHop Up|r > Grind > |cffff7a61Sketchy Drop|r > Moonflip")

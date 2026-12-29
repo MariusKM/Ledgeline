@@ -339,14 +339,17 @@ function ns.AirTag()
     return "ground"
 end
 
--- For debug: which way the jump went, compared with where you faced at take-off.
+-- Which way the jump went, compared with where you faced at take-off. Running forwards or
+-- backwards with a strafe key held is 45 degrees off, and still counts as that way.
 local function Travel(a)
     if not (a.x and a.f and ns.pos) then return "unknown" end
     local west, north = ns.pos.x - a.x, ns.pos.y - a.y
     if west * west + north * north < 1 then return "on the spot" end
     local deg = Bearing(west, north, a.f)
-    return math.abs(deg) <= 45 and "forwards" or math.abs(deg) >= 135 and "backwards" or deg > 0 and "left" or "right"
+    return math.abs(deg) < 67.5 and "forwards" or math.abs(deg) > 112.5 and "backwards" or deg > 0 and "left" or "right"
 end
+
+local TAKEOFF = { backwards = "backwards", left = "sideways", right = "sideways" }
 
 local function EndAir(now, f)
     local a = air
@@ -355,12 +358,13 @@ local function EndAir(now, f)
     if not a.valid then return end
     local seconds = now - a.start
     local spin = math.deg(a.spin)
-    local water = IsSwimming()
+    local water, travel = IsSwimming(), Travel(a)
     if ns.debug then
         local t = a.jumped and seconds + engine.airOffset or seconds
         Say(("%s, %.2f s, drop %.1f yd, turned %.0f deg (%s)"):format(a.jumped and "jump" or "walked off",
-            seconds, ns.DropAfter(t, a.jumped), spin, ns.Landing(spin))
-            .. (", about %d%% fall damage, travelled %s"):format(ns.FallShare(ns.DropAfter(t, a.jumped)), Travel(a)))
+            seconds, ns.DropAfter(t, a.jumped), spin, ns.Landing(spin, a.revert))
+            .. (", about %d%% fall damage, travelled %s"):format(ns.FallShare(ns.DropAfter(t, a.jumped)), travel)
+            .. (a.revert and (", turned back %.0f deg"):format(a.revert) or ""))
     end
     if calibrating then
         if a.jumped then Calibrate(seconds) end
@@ -372,7 +376,7 @@ local function EndAir(now, f)
         if engine.combo then engine:Bail(reason) else UI:ShowResult("BAIL!", reason, now) end
         return
     end
-    engine:Land(seconds, a.jumped, spin, now, water, Extras(a, now))
+    engine:Land(seconds, a.jumped, spin, now, water, Extras(a, now), a.revert, TAKEOFF[travel])
     if not water then
         if engine.combo and engine.lastLand == now then
             after = { at = now, backwards = WentBackwards(a, f), walked = 0 }
@@ -386,6 +390,7 @@ local function AddTurn(f)
     local d = f - pf
     if d > math.pi then d = d - 2 * math.pi elseif d < -math.pi then d = d + 2 * math.pi end
     air.spin = air.spin + d
+    ns.TrackTurn(air, math.deg(d))
 end
 
 local function OnUpdate(_, dt)

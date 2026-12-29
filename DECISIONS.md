@@ -4,8 +4,24 @@ What we decided and why, newest first. Ideas and open questions are in [TODO.md]
 
 ## Current state
 
-Version 0.7.0. The tricks added in 0.6.0 and 0.7.0 pass the automated tests but have not been tried in
+Version 0.8.0. The tricks added in 0.6.0, 0.7.0 and 0.8.0 pass the automated tests but have not been tried in
 the game yet.
+
+## 0.8.0 (2026-12-29): Revert and take-off bonus
+
+- **Added Revert:** at least a 180 one way and then at least a 180 back in one jump. It is named after
+  the smaller turn and pays for both turns, because they cancel out in the jump itself.
+- **Spins stay without a limit, and so do Reverts.** Spinning on in one direction still pays more than
+  turning back by the same amount, but a Revert is one more trick for the multiplier.
+- **A Revert counts as a spin** for clean and sketchy landings, height, records and daily goals.
+- **Turning back less than a 180 is a wobble.** It neither counts nor splits the turn.
+- **Turns of more than 90 degrees in one frame are ignored for Reverts.** At that speed, or when the game
+  stutters, a spin can look like a turn the other way. The spin itself is measured as before.
+- **Jumping off backwards pays 50 extra, sideways 25,** as part of the jump and not as a trick of its own.
+  Otherwise a strafe jump would raise the multiplier or spoil a H-O-R-S-E try by accident.
+- **The nearest of eight directions counts.** Diagonally forwards is forwards, diagonally backwards is
+  backwards. Jumps on the spot and walking off an edge pay nothing extra.
+- **Runs and H-O-R-S-E need 0.8.0 for everyone,** for the same reasons as in 0.6.0.
 
 ## 0.7.0 (2026-12-28): Weapon Flip
 

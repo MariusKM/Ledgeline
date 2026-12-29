@@ -156,7 +156,7 @@ function UI:ShowCombo(combo)
     for i = math.max(1, #combo.tricks - 4), #combo.tricks do
         local t = combo.tricks[i]
         local color = LANDING_COLOR[t.landing]
-        local name = (i == latest and LANDING_WORD[t.landing] or "") .. t.name
+        local name = (i == latest and LANDING_WORD[t.landing] or "") .. t.name .. (t.takeoff and " (" .. t.takeoff .. ")" or "")
         names[#names + 1] = color and color .. name .. "|r" or name
     end
     h.big:SetText(Commas(combo.base) .. "  |cffff7a61x" .. combo.mult .. "|r")

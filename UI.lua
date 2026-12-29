@@ -64,6 +64,100 @@ local function Place(frame, key, point, x, y)
     frame:SetPoint(p[1], UIParent, p[2], p[3], p[4])
 end
 
+---------------------------------------------------------------- trick effects
+local GOLD = { 1.0, 0.80, 0.31 }
+local POP_COLOR = { clean = MINT, sketchy = CORAL, normal = PAPER }
+local LANDING_WORD = { clean = "Clean ", sketchy = "Sketchy " }
+local POP_IN, POP_HOLD, POP_OUT = 0.16, 0.9, 0.35 -- seconds
+local BIG_COMBO = 5000 -- also where the bigger bank sound starts
+local GLOW_EDGE, GLOW_ALPHA = 110, 0.2
+
+-- A point that grows past its full size and settles. k: 0 to 1.
+local function Overshoot(k) return 0.4 + 0.6 * k + 0.25 * math.sin(k * math.pi) end
+
+function UI:BuildPop(h)
+    -- The frame scales, so it hangs on an anchor that does not. Otherwise it would drift.
+    local anchor = CreateFrame("Frame", nil, h)
+    anchor:SetSize(1, 1)
+    anchor:SetPoint("BOTTOM", h, "TOP", 0, 32)
+    local p = CreateFrame("Frame", nil, h)
+    p:SetSize(1, 1)
+    p:SetPoint("CENTER", anchor, "CENTER")
+    p.text = Text(p, 24, PAPER, "CENTER")
+    Lettering(p.text, 24, 36)
+    p.text:SetPoint("CENTER")
+    p:Hide()
+    h.pop = p
+end
+
+-- One landing can score several tricks at once. The one worth most gets the lettering.
+function UI:Pop(trick, now)
+    if not ns.db.fx then return end
+    local pop = self.pop
+    if not pop or pop.at ~= now then pop = { at = now } end
+    self.pop = pop
+    pop.landing = trick.landing or pop.landing
+    if not pop.trick or trick.points > pop.trick.points then pop.trick = trick end
+    local p = self.hud.pop
+    local c = POP_COLOR[pop.landing or "normal"]
+    p.text:SetText((LANDING_WORD[pop.trick.landing] or "") .. pop.trick.name)
+    p.text:SetTextColor(c[1], c[2], c[3])
+    p:SetScale(Overshoot(0))
+    p:SetAlpha(1)
+    p:Show()
+end
+
+function UI:EndPop()
+    self.pop = nil
+    self.hud.pop:Hide()
+end
+
+function UI:TickPop(now)
+    if not self.pop then return end
+    local p, age = self.hud.pop, now - self.pop.at
+    local out = (age - POP_IN - POP_HOLD) / POP_OUT
+    if out >= 1 or not ns.db.fx then return self:EndPop() end
+    p:SetScale(Overshoot(math.min(1, age / POP_IN)))
+    p:SetAlpha(1 - math.max(0, out))
+end
+
+-- Four strips that fade from the edge of the screen inwards.
+function UI:BuildGlow()
+    local g = CreateFrame("Frame", nil, UIParent)
+    g:SetAllPoints(UIParent)
+    g:SetFrameStrata("BACKGROUND")
+    g:EnableMouse(false)
+    local edge, clear = CreateColor(GOLD[1], GOLD[2], GOLD[3], 1), CreateColor(GOLD[1], GOLD[2], GOLD[3], 0)
+    local function Strip(from, to, way, first, last)
+        local t = Block(g, "BACKGROUND", 1, 1, 1)
+        t:SetPoint(from)
+        t:SetPoint(to)
+        t:SetSize(GLOW_EDGE, GLOW_EDGE) -- the two points stretch the other direction
+        t:SetBlendMode("ADD")
+        t:SetGradient(way, first, last)
+    end
+    Strip("TOPLEFT", "BOTTOMLEFT", "HORIZONTAL", edge, clear)
+    Strip("TOPRIGHT", "BOTTOMRIGHT", "HORIZONTAL", clear, edge)
+    Strip("BOTTOMLEFT", "BOTTOMRIGHT", "VERTICAL", edge, clear)
+    Strip("TOPLEFT", "TOPRIGHT", "VERTICAL", clear, edge)
+    g:Hide()
+    self.glow = g
+end
+
+-- hot: seconds of double points left, or nil. The glow breathes slowly and never flashes.
+function UI:TickGlow(now, hot)
+    local g = self.glow
+    if not (hot and ns.db.fx) then
+        self.glowAt = nil
+        g:Hide()
+        return
+    end
+    self.glowAt = self.glowAt or now
+    local fade = math.min(1, (now - self.glowAt) / 0.5, hot / 3)
+    g:SetAlpha(GLOW_ALPHA * fade * (0.8 + 0.2 * math.cos((now - self.glowAt) * 2 * math.pi / 3)))
+    g:Show()
+end
+
 ---------------------------------------------------------------- live combo
 function UI:BuildHud()
     local h = CreateFrame("Frame", "LedgelineHud", UIParent)
@@ -82,6 +176,9 @@ function UI:BuildHud()
     h.splash = h:CreateTexture(nil, "BORDER")
     h.splash:SetPoint("CENTER", 0, 8)
     h.splash:Hide()
+    h.burst = h:CreateTexture(nil, "BACKGROUND") -- second layer of paint behind big combos
+    h.burst:SetPoint("CENTER", h.splash, "CENTER")
+    h.burst:Hide()
 
     h.big = Text(h, 26, PAPER, "CENTER")
     Lettering(h.big, 26, 38)
@@ -101,8 +198,10 @@ function UI:BuildHud()
     h.heat = Block(h, "OVERLAY", MINT[1], MINT[2], MINT[3])
     h.heat:SetPoint("TOPLEFT", h.track, "BOTTOMLEFT", 0, -1)
     h.heat:SetHeight(2)
+    self:BuildPop(h)
     h:Hide()
     self.hud = h
+    self:BuildGlow()
 
     -- Stays up between combos for run time and double points.
     local s = CreateFrame("Frame", nil, UIParent)
@@ -131,26 +230,63 @@ function UI:SetStatus(text, chain, score)
     self.status:SetShown(text ~= nil)
 end
 
-local SPLASH_COLORS = { CORAL, MINT, { 1.0, 0.80, 0.31 } }
+local SPLASH_COLORS = { CORAL, MINT, GOLD }
 
-function UI:Splash(now)
-    if not ns.db.splash or self.moving then return end
-    local t, i = self.hud.splash, math.random(3)
-    local c = SPLASH_COLORS[math.random(3)]
-    t:SetTexture(MEDIA .. "Art\\splash" .. i .. ".tga")
-    t:SetVertexColor(c[1], c[2], c[3], 0.9)
+local function Paint(t, shape, color, alpha)
+    local c = SPLASH_COLORS[color]
+    t:SetTexture(MEDIA .. "Art\\splash" .. shape .. ".tga")
+    t:SetVertexColor(c[1], c[2], c[3], alpha)
     t:Show()
+end
+
+-- Grows with the combo, up to half as large again at BIG_COMBO points. From there on, or for a
+-- new record, a second color bursts out behind it.
+function UI:Splash(now, points, record)
+    if not ns.db.splash or self.moving then return end
+    local h, shape, color = self.hud, math.random(3), math.random(3)
+    local fx = ns.db.fx
+    self.splashSize = 220 * (fx and 1 + 0.5 * math.min(1, points / BIG_COMBO) or 1)
+    Paint(h.splash, shape, color, 0.9)
     self.splashAt = now
+    if fx and (record or points >= BIG_COMBO) then
+        Paint(h.burst, shape % 3 + 1, color % 3 + 1, 1)
+        self.burstAt = now
+    end
+end
+
+function UI:ClearPaint()
+    self.hud.splash:Hide()
+    self.hud.burst:Hide()
+    self.splashAt, self.burstAt = nil, nil
+end
+
+function UI:TickPaint(now)
+    local h = self.hud
+    if self.splashAt then -- a quick pop that overshoots and settles
+        local k = math.min(1, (now - self.splashAt) / 0.18)
+        local size = self.splashSize * Overshoot(k)
+        h.splash:SetSize(size, size)
+        if k == 1 then self.splashAt = nil end
+    end
+    if self.burstAt then -- races outwards and thins out
+        local k = math.min(1, (now - self.burstAt) / 0.7)
+        local size = self.splashSize * (0.6 + 1.1 * (1 - (1 - k) ^ 3))
+        h.burst:SetSize(size, size)
+        h.burst:SetAlpha(0.8 * (1 - k))
+        if k == 1 then
+            self.burstAt = nil
+            h.burst:Hide()
+        end
+    end
 end
 
 local LANDING_COLOR = { clean = "|cff5ce6bf", sketchy = "|cffff7a61" }
-local LANDING_WORD = { clean = "Clean ", sketchy = "Sketchy " }
 
-function UI:ShowCombo(combo)
+function UI:ShowCombo(combo, now)
     if self.moving then return end
     local h, names = self.hud, {}
-    h.splash:Hide()
-    self.splashAt = nil
+    self:ClearPaint()
+    self:Pop(combo.tricks[#combo.tricks], now)
     local latest = #combo.tricks -- the last landing, which a Moonflip or Fakie may follow
     while latest > 1 and not combo.tricks[latest].landing do latest = latest - 1 end
     for i = math.max(1, #combo.tricks - 4), #combo.tricks do
@@ -169,8 +305,8 @@ end
 function UI:ShowResult(text, detail, now)
     if self.moving then return end
     local h = self.hud
-    h.splash:Hide()
-    self.splashAt = nil
+    self:ClearPaint()
+    self:EndPop()
     h.big:SetText(text)
     h.list:SetText(detail)
     h.track:Hide()
@@ -180,16 +316,13 @@ function UI:ShowResult(text, detail, now)
     self.fadeAt = now + 2
 end
 
--- left: 0 to 1, how much of the combo timer remains.
-function UI:Tick(now, left)
+-- left: 0 to 1, how much of the combo timer remains. hot: seconds of double points left, or nil.
+function UI:Tick(now, left, hot)
     local h = self.hud
+    self:TickGlow(now, hot)
     if self.moving then return end
-    if self.splashAt then -- a quick pop that overshoots and settles
-        local k = math.min(1, (now - self.splashAt) / 0.18)
-        local size = 220 * (0.4 + 0.6 * k + 0.25 * math.sin(k * math.pi))
-        h.splash:SetSize(size, size)
-        if k == 1 then self.splashAt = nil end
-    end
+    self:TickPaint(now)
+    self:TickPop(now)
     local heat = ns.engine.rules.heat and ns.engine.heat or 0
     h.heat:SetShown(heat > 0)
     h.heat:SetWidth(math.max(1, 2 * heat))
@@ -215,8 +348,9 @@ function UI:ToggleMove()
     h.handle:SetShown(self.moving)
     h:SetShown(self.moving)
     h:SetAlpha(1)
-    h.splash:Hide()
-    self.fadeAt, self.splashAt = nil, nil
+    self:ClearPaint()
+    self:EndPop()
+    self.fadeAt = nil
     if self.moving then
         h.big:SetText("Drag me anywhere")
         h.list:SetText("Right-click here when done")

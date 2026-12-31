@@ -70,7 +70,6 @@ local POP_COLOR = { clean = MINT, sketchy = CORAL, normal = PAPER }
 local LANDING_WORD = { clean = "Clean ", sketchy = "Sketchy " }
 local POP_IN, POP_HOLD, POP_OUT = 0.16, 0.9, 0.35 -- seconds
 local BIG_COMBO = 5000 -- also where the bigger bank sound starts
-local GLOW_EDGE, GLOW_ALPHA = 110, 0.2
 
 -- A point that grows past its full size and settles. k: 0 to 1.
 local function Overshoot(k) return 0.4 + 0.6 * k + 0.25 * math.sin(k * math.pi) end
@@ -121,43 +120,6 @@ function UI:TickPop(now)
     p:SetAlpha(1 - math.max(0, out))
 end
 
--- Four strips that fade from the edge of the screen inwards.
-function UI:BuildGlow()
-    local g = CreateFrame("Frame", nil, UIParent)
-    g:SetAllPoints(UIParent)
-    g:SetFrameStrata("BACKGROUND")
-    g:EnableMouse(false)
-    local edge, clear = CreateColor(GOLD[1], GOLD[2], GOLD[3], 1), CreateColor(GOLD[1], GOLD[2], GOLD[3], 0)
-    local function Strip(from, to, way, first, last)
-        local t = Block(g, "BACKGROUND", 1, 1, 1)
-        t:SetPoint(from)
-        t:SetPoint(to)
-        t:SetSize(GLOW_EDGE, GLOW_EDGE) -- the two points stretch the other direction
-        t:SetBlendMode("ADD")
-        t:SetGradient(way, first, last)
-    end
-    Strip("TOPLEFT", "BOTTOMLEFT", "HORIZONTAL", edge, clear)
-    Strip("TOPRIGHT", "BOTTOMRIGHT", "HORIZONTAL", clear, edge)
-    Strip("BOTTOMLEFT", "BOTTOMRIGHT", "VERTICAL", edge, clear)
-    Strip("TOPLEFT", "TOPRIGHT", "VERTICAL", clear, edge)
-    g:Hide()
-    self.glow = g
-end
-
--- hot: seconds of double points left, or nil. The glow breathes slowly and never flashes.
-function UI:TickGlow(now, hot)
-    local g = self.glow
-    if not (hot and ns.db.fx) then
-        self.glowAt = nil
-        g:Hide()
-        return
-    end
-    self.glowAt = self.glowAt or now
-    local fade = math.min(1, (now - self.glowAt) / 0.5, hot / 3)
-    g:SetAlpha(GLOW_ALPHA * fade * (0.8 + 0.2 * math.cos((now - self.glowAt) * 2 * math.pi / 3)))
-    g:Show()
-end
-
 ---------------------------------------------------------------- live combo
 function UI:BuildHud()
     local h = CreateFrame("Frame", "LedgelineHud", UIParent)
@@ -201,7 +163,6 @@ function UI:BuildHud()
     self:BuildPop(h)
     h:Hide()
     self.hud = h
-    self:BuildGlow()
 
     -- Stays up between combos for run time and double points.
     local s = CreateFrame("Frame", nil, UIParent)
@@ -316,10 +277,9 @@ function UI:ShowResult(text, detail, now)
     self.fadeAt = now + 2
 end
 
--- left: 0 to 1, how much of the combo timer remains. hot: seconds of double points left, or nil.
-function UI:Tick(now, left, hot)
+-- left: 0 to 1, how much of the combo timer remains.
+function UI:Tick(now, left)
     local h = self.hud
-    self:TickGlow(now, hot)
     if self.moving then return end
     self:TickPaint(now)
     self:TickPop(now)

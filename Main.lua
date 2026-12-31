@@ -460,10 +460,11 @@ local function OnUpdate(_, dt)
     local status, chain, letters = ns.Run:Tick(now)
     if not status then status, chain, letters = ns.Horse:Tick(now) end
     -- The engine's clock stops while scoring is paused, so compare with the real time.
-    local hot = engine:Hot() and now < engine.hotUntil and engine.hotUntil - now or nil
-    if not status and hot then status = ("Double points %d"):format(math.ceil(hot)) end
+    if not status and engine:Hot() and now < engine.hotUntil then
+        status = ("Double points %d"):format(math.ceil(engine.hotUntil - now))
+    end
     UI:SetStatus(status, chain, letters)
-    UI:Tick(now, left, not paused and hot or nil)
+    UI:Tick(now, left)
 end
 
 ---------------------------------------------------------------- commands

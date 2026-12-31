@@ -1,4 +1,4 @@
-LEDGELINE 0.9.0 - a parkour mini game for WoW: Forever
+LEDGELINE 0.9.1 - a parkour mini game for WoW: Forever
 
 INSTALL (Windows)
 1. In Battle.net pick WoW: Forever, click the gear next to Play, then Show in Explorer.
@@ -44,8 +44,7 @@ TRICK EFFECTS
   sketchy one, white for the rest. If one landing scores several tricks, you see the biggest.
 - The paint splash grows with the combo. From 5,000 points, or with a new best combo, a second
   color bursts out behind it.
-- The edges of the screen glow softly in gold while your points are doubled.
-Switch all of this off with Trick effects in Options. Paint splash has its own switch there.
+Switch both off with Trick effects in Options. Paint splash has its own switch there.
 
 2-MINUTE RUNS
 Open the Party tab and press Start 2-min run. Party members press Join run or type /ledge join.

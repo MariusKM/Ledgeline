@@ -1,5 +1,5 @@
 -- Run from the addon folder with Lua 5.1: lua tests/effects_test.lua
--- Trick lettering, paint bursts and the glow during double points.
+-- Trick lettering, paint bursts and the double points countdown.
 local fails = 0
 local function Test(name, fn)
     local ok, err = pcall(fn)
@@ -24,10 +24,6 @@ local function Widget()
     function w:SetSize(x, y) self.width, self.height = x, y end
     function w:SetText(s) self.text = s end
     function w:SetTextColor(r, g, b) self.color = ("%.2f %.2f %.2f"):format(r, g, b) end
-    function w:SetGradient(way, first, last)
-        assert(way == "HORIZONTAL" or way == "VERTICAL")
-        assert(first.a and last.a, "gradient colors need alpha")
-    end
     function w:GetFont() return "font", 12, "" end
     function w:SetFont() return true end
     function w:CreateTexture() return Widget() end
@@ -36,8 +32,7 @@ local function Widget()
 end
 
 local function NewUI()
-    local env = setmetatable({ UIParent = Widget(), CreateFrame = Widget,
-        CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a } end }, { __index = _G })
+    local env = setmetatable({ UIParent = Widget(), CreateFrame = Widget }, { __index = _G })
     local ns = { Comm = {}, Run = {}, Horse = {}, db = { fx = true, splash = true, graffiti = true } }
     setfenv(assert(loadfile("Engine.lua")), env)("Ledgeline", ns)
     ns.engine = ns.Engine.New({})
@@ -130,27 +125,12 @@ Test("big combos and records get a second color", function()
     Equal(select(2, Burst(300, true)), true)
 end)
 
----------------------------------------------------------------- glow
-Test("the glow follows the double points and fades with them", function()
-    local ui = NewUI()
-    Equal(ui.glow.shown, false)
-    ui:Tick(10, nil, 15)
-    ui:Tick(11, nil, 14)
-    local full = ui.glow.alpha
-    Equal(ui.glow.shown and full > 0.1 and full < 0.3, true, "visible but soft")
-    ui:Tick(24.7, nil, 0.3)
-    Equal(ui.glow.alpha < full / 2, true, "fades out")
-    ui:Tick(25.1)
-    Equal(ui.glow.shown, false)
-end)
-
+---------------------------------------------------------------- switch
 Test("the switch turns everything off and keeps the plain splash", function()
     local ui, ns = NewUI()
-    ui:Tick(10, nil, 15)
     Show(ui, 10, { name = "Drop", points = 100 })
     ns.db.fx = false
-    ui:Tick(10.1, 1, 14.9)
-    Equal(ui.glow.shown, false, "glow")
+    ui:Tick(10.1, 1)
     Equal(ui.hud.pop.shown, false, "lettering")
     Show(ui, 11, { name = "Drop", points = 100 })
     Equal(ui.hud.pop.shown, false, "lettering")
@@ -160,21 +140,17 @@ Test("the switch turns everything off and keeps the plain splash", function()
 end)
 
 ---------------------------------------------------------------- double points in the game loop
-Test("double points stop showing while paused and when the time is up", function()
+Test("the double points countdown stops at zero while paused", function()
     local fighting = false
     local g = Game(function() return { InCombatLockdown = function() return fighting end } end)
-    local hot, status
+    local status
     g.ns.UI = setmetatable(g.ns.UI, nil)
-    g.ns.UI.Tick = function(_, _, _, h) hot = h end
     g.ns.UI.SetStatus = function(_, s) status = s end
     setmetatable(g.ns.UI, { __index = function() return Nothing end })
     g.ns.engine.hotUntil = g.clock + 1
     g.Frame()
-    Equal(hot ~= nil, true, "glow")
     Equal(status, "Double points 1")
     fighting = true
-    g.Frame()
-    Equal(hot, nil, "glow in combat")
     for _ = 1, 15 do g.Frame() end
     Equal(status, nil, "counter below zero")
 end)

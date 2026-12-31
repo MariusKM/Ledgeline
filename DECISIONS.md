@@ -4,8 +4,14 @@ What we decided and why, newest first. Ideas and open questions are in [TODO.md]
 
 ## Current state
 
-Version 0.9.0. The tricks added in 0.6.0, 0.7.0 and 0.8.0 and the effects in 0.9.0 pass the automated tests but have not been tried in
-the game yet.
+Version 0.9.1. The tricks added in 0.6.0, 0.7.0 and 0.8.0 pass the automated tests but have not been
+reported on from the game yet.
+
+## 0.9.1 (2026-12-31): no more glow
+
+- **Removed the glow at the screen edges during double points.** It was very distracting in the game.
+  The "Double points" countdown and the sound still tell you when points are doubled.
+- **The lettering and the paint bursts stay,** with Trick effects in Options as their switch.
 
 ## 0.9.0 (2026-12-29): trick effects
 
